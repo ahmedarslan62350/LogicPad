@@ -20,31 +20,12 @@ export const STORAGE_KEY = "logicpad:project:v1"
 
 export type SaveStatus = "saved" | "saving" | "error"
 
-function sampleProgram(): Program {
+function emptyProgram(): Program {
   return {
     id: newId(),
-    name: "Grade checker",
+    name: "Untitled flowchart",
     updatedAt: Date.now(),
-    blocks: [
-      { id: newId(), kind: "comment", text: "Decide if a score passes" },
-      { id: newId(), kind: "declare", name: "score", varType: "integer", isArray: false, size: "", initial: "72" },
-      {
-        id: newId(),
-        kind: "if",
-        cond: "score >= 50",
-        then: [{ id: newId(), kind: "output", expr: '"You passed!"' }],
-        else: [{ id: newId(), kind: "output", expr: '"Try again"' }],
-      },
-      {
-        id: newId(),
-        kind: "for",
-        variable: "i",
-        from: "1",
-        to: "3",
-        step: "1",
-        body: [{ id: newId(), kind: "output", expr: '"Lap " + str(i)' }],
-      },
-    ],
+    blocks: [],
   }
 }
 
@@ -112,7 +93,7 @@ export const useEditorStore = create<EditorState>((set, get) => {
   }
 
   return {
-    program: sampleProgram(),
+    program: emptyProgram(),
     hydrated: false,
     activeId: null,
     runErrorId: null,

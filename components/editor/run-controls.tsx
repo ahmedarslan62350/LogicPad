@@ -136,7 +136,7 @@ export function RunToolbar({ compact }: { compact: boolean }) {
   return (
     <div className="run-tools flex min-w-0 items-center rounded-md border bg-background" role="group" aria-label="Run controls">
       <Button
-        className={`h-8 rounded-l-[5px] rounded-r-none bg-black text-white hover:bg-black/85 dark:bg-white dark:text-black dark:hover:bg-white/85 ${stepping ? "hidden lg:inline-flex" : ""}`}
+        className={`h-8 rounded-l-[5px] rounded-r-none bg-white text-black hover:bg-neutral-100 ${stepping ? "hidden lg:inline-flex" : ""}`}
         size="sm"
         onClick={start}
         disabled={!ready || !!session}
