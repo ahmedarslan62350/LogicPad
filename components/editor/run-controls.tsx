@@ -9,7 +9,7 @@ import { useEditorStore } from "@/lib/store/editor-store"
 import { summarize } from "@/lib/flow/blocks"
 import { run, type DebugVariable, type InputRequest } from "@/lib/flow/run"
 import { validateProgram } from "@/lib/flow/validate"
-import type { Block } from "@/lib/flow/types"
+import { VAR_TYPE_LABELS, type Block } from "@/lib/flow/types"
 import { useEditorSettings } from "./editor-settings"
 
 const delays = { "Step by Step": 0, Slow: 1000, Fast: 100 }
@@ -227,7 +227,7 @@ function RunInputForm({ request, submit }: { request: InputRequest; submit: (val
         {request.prompt}
         <Input
           name="value"
-          placeholder={request.type === "boolean" ? "true or false" : request.type + " value"}
+          placeholder={request.type === "boolean" ? "true or false" : VAR_TYPE_LABELS[request.type] + " value"}
           autoComplete="off"
           autoFocus
         />

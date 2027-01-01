@@ -9,7 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea"
 import { getDefinition } from "@/lib/flow/blocks"
 import { findBlock, updateBlock } from "@/lib/flow/tree"
-import { VAR_TYPES, type Block, type VarType } from "@/lib/flow/types"
+import { VAR_TYPES, VAR_TYPE_LABELS, type Block, type VarType } from "@/lib/flow/types"
 import { validateProgram, variablesInScope } from "@/lib/flow/validate"
 import { useEditorStore } from "@/lib/store/editor-store"
 import { BlockIcon } from "./block-icon"
@@ -214,14 +214,14 @@ function BlockForm({ block, blocks }: { block: Block; blocks: Block[] }) {
             <div key={field} className="flex flex-col gap-2">
               <Label htmlFor={id}>{field === "initial" && draft.isArray ? "Array values" : FIELD_LABELS[field]}</Label>
               {field === "varType" ? (
-                <Select value={String(draft.varType)} onValueChange={(v) => set("varType", v as VarType)}>
+                <Select items={VAR_TYPE_LABELS} value={draft.varType as VarType} onValueChange={(value) => { if (value) set("varType", value) }}>
                   <SelectTrigger id={id} className="w-full">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
                     {VAR_TYPES.map((t) => (
                       <SelectItem key={t} value={t}>
-                        {t}
+                        {VAR_TYPE_LABELS[t]}
                       </SelectItem>
                     ))}
                   </SelectContent>

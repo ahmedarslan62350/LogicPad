@@ -1,5 +1,5 @@
 import { parseExpression, type Expr } from "./expression"
-import type { Block, VarType } from "./types"
+import { VAR_TYPE_LABELS, type Block, type VarType } from "./types"
 
 type Scalar = number | boolean | string
 type Value = Scalar | Scalar[]
@@ -40,7 +40,7 @@ function checked(type: VarType, v: Value): Scalar {
   if (type === "real") return num(v)
   if (type === "string" && typeof v === "string") return v
   if (type === "boolean" && typeof v === "boolean") return v
-  return fail("Expected a value of type " + type + ".")
+  return fail("Expected a value of type " + VAR_TYPE_LABELS[type] + ".")
 }
 function index(v: Value, i: Value) {
   const n = num(i)

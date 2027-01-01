@@ -1,4 +1,4 @@
-import type { Block, BlockKind, NodeKind } from "./types"
+import { VAR_TYPE_LABELS, type Block, type BlockKind, type NodeKind } from "./types"
 import { newId } from "./tree"
 
 export interface BlockDefinition {
@@ -123,7 +123,8 @@ export const NODE_TAGS: Record<NodeKind, string> = {
 export function summarize(block: Block): string {
   switch (block.kind) {
     case "declare": {
-      const type = block.isArray ? `${block.varType}[${block.size || "?"}]` : block.varType
+      const label = VAR_TYPE_LABELS[block.varType]
+      const type = block.isArray ? `${label}[${block.size || "?"}]` : label
       return block.initial.trim() ? `${type} ${block.name} = ${block.initial}` : `${type} ${block.name}`
     }
     case "assign":

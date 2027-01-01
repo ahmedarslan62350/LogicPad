@@ -1,6 +1,12 @@
 export type VarType = "integer" | "real" | "boolean" | "string"
 
 export const VAR_TYPES: VarType[] = ["integer", "real", "boolean", "string"]
+export const VAR_TYPE_LABELS: Record<VarType, string> = {
+  integer: "Integer",
+  real: "Real/Float",
+  boolean: "Boolean",
+  string: "String",
+}
 
 interface BaseBlock {
   id: string
