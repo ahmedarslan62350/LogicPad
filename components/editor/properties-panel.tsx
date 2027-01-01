@@ -113,7 +113,7 @@ function BlockForm({ block, blocks }: { block: Block; blocks: Block[] }) {
   }
 
   useEffect(() => {
-    if (focusRequest > 0 && !window.matchMedia("(max-width: 1023px)").matches) firstFieldRef.current?.focus()
+    if (focusRequest > 0 && !window.matchMedia("(width < 64rem)").matches) firstFieldRef.current?.focus()
   }, [focusRequest])
 
   // Keep unsaved edits when the user selects another block.
@@ -139,7 +139,7 @@ function BlockForm({ block, blocks }: { block: Block; blocks: Block[] }) {
 
   function save() {
     if (dirty) update(block.id, draft as Partial<Block>)
-    if (window.matchMedia("(max-width: 1023px)").matches) useEditorStore.setState({ leftOpen: false, rightOpen: false })
+    if (window.matchMedia("(width < 64rem)").matches) useEditorStore.setState({ leftOpen: false, rightOpen: false })
   }
 
   function revert() {
@@ -148,7 +148,7 @@ function BlockForm({ block, blocks }: { block: Block; blocks: Block[] }) {
 
   return (
     <form
-      className="flex flex-col"
+      className="block-form flex flex-col"
       data-unsaved-block={dirty}
       onSubmit={(e) => {
         e.preventDefault()
@@ -162,7 +162,7 @@ function BlockForm({ block, blocks }: { block: Block; blocks: Block[] }) {
         }
       }}
     >
-      <div className="flex items-center gap-3 border-b p-4">
+      <div className="block-form-heading flex items-center gap-3 border-b p-4">
         <span className="flex size-9 shrink-0 items-center justify-center rounded-lg border">
           <BlockIcon kind={block.kind} className="size-4" />
         </span>
@@ -172,7 +172,7 @@ function BlockForm({ block, blocks }: { block: Block; blocks: Block[] }) {
         </div>
       </div>
 
-      <div className="flex flex-col gap-5 p-4">
+      <div className="block-form-fields flex flex-col gap-5 p-4">
         {block.kind === "function" && (
           <p className="text-xs leading-relaxed text-muted-foreground">
             Add steps inside this function with the + on the chart. These steps run when a Call block uses this name.
@@ -198,7 +198,7 @@ function BlockForm({ block, blocks }: { block: Block; blocks: Block[] }) {
 
           if (field === "isArray") {
             return (
-              <label key={field} className="flex cursor-pointer items-center gap-2.5 text-sm">
+              <label key={field} className="flex min-h-11 cursor-pointer items-center gap-2.5 text-sm lg:min-h-0">
                 <input
                   type="checkbox"
                   checked={Boolean(draft.isArray)}

@@ -144,10 +144,10 @@ function ResizeHandle() {
 export function Editor() {
   const [compact, setCompact] = useState(false)
   useEffect(() => {
-    const media = window.matchMedia("(max-width: 1023px)")
+    const media = window.matchMedia("(width < 64rem)")
     const sync = () => {
       setCompact(media.matches)
-      useEditorStore.setState({ leftOpen: !media.matches, rightOpen: !media.matches })
+      useEditorStore.setState({ leftOpen: !media.matches, rightOpen: !media.matches, insertLocation: null })
     }
     sync()
     media.addEventListener("change", sync)
@@ -161,8 +161,8 @@ export function Editor() {
 
   return (
     <RunProvider>
-    <div className="flex h-dvh flex-col overflow-hidden bg-background">
-      <TopBar />
+    <div className="editor-shell flex h-dvh flex-col overflow-hidden bg-background">
+      <TopBar compact={compact} />
       <div className="flex min-h-0 flex-1">
         {!compact && <aside
           aria-label="Blocks"
@@ -173,12 +173,12 @@ export function Editor() {
         <main className="flex min-w-0 flex-1 flex-col" aria-label="Flowchart editor">
           <div className="relative min-h-0 flex-1">
             {hydrated ? (
-              <FlowCanvas />
+              <FlowCanvas compact={compact} />
             ) : (
               <div className="flex h-full items-center justify-center bg-canvas text-sm text-muted-foreground">Loading your flowchart…</div>
             )}
           </div>
-          <ProgramPanels />
+          <ProgramPanels compact={compact} />
         </main>
         {!compact && <aside
           aria-label="Properties"
@@ -191,11 +191,13 @@ export function Editor() {
       </div>
       {compact && (
         <Dialog open={leftOpen || rightOpen} onOpenChange={open => {
-          if (!open) useEditorStore.setState({ leftOpen: false, rightOpen: false })
+          if (!open) useEditorStore.setState({ leftOpen: false, rightOpen: false, insertLocation: null })
         }}>
-          <DialogContent initialFocus={false} className="phone-sheet">
-            <DialogTitle className="sr-only">{rightOpen ? "Edit block" : "Add block"}</DialogTitle>
-            {rightOpen ? <PropertiesPanel /> : <BlockPalette />}
+          <DialogContent initialFocus={false} className="phone-sheet" data-view={rightOpen ? "properties" : "blocks"}>
+            <DialogTitle className="border-b px-4 py-4 pr-16">{rightOpen ? "Edit block" : "Add a block"}</DialogTitle>
+            <div className="min-h-0">
+              {rightOpen ? <PropertiesPanel /> : <BlockPalette compact />}
+            </div>
           </DialogContent>
         </Dialog>
       )}

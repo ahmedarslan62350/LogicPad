@@ -58,7 +58,7 @@ function FlowNodeComponent({ id, data }: NodeProps<FlowNodeType>) {
         if (isTerminal) return
         event.stopPropagation()
         select(id)
-        if (window.matchMedia("(max-width: 1023px)").matches) useEditorStore.getState().toggleRight(true)
+        if (window.matchMedia("(width < 64rem)").matches) requestEdit(id)
       }}
       onDoubleClick={() => !isTerminal && requestEdit(id)}
       onKeyDown={(event) => {
@@ -70,7 +70,7 @@ function FlowNodeComponent({ id, data }: NodeProps<FlowNodeType>) {
       }}
       onFocus={() => !isTerminal && select(id)}
       className={cn(
-        "nodrag nopan relative flex cursor-pointer items-center gap-3 rounded-lg text-foreground outline-none",
+        "nodrag relative flex cursor-pointer items-center gap-3 rounded-lg text-foreground outline-none",
         "focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring",
         selected && "outline-2 outline-offset-4 outline-foreground",
         active && !runError && "ring-4 ring-emerald-500 ring-offset-2 ring-offset-background",

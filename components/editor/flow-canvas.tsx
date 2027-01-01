@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useMemo } from "react"
+import { useEffect, useMemo, useRef } from "react"
 import {
   Background,
   BackgroundVariant,
@@ -47,7 +47,10 @@ function ZoomControls() {
   )
 }
 
-function Canvas() {
+function Canvas({ compact }: { compact: boolean }) {
+  const canvas = useRef<HTMLDivElement>(null)
+  const positionedProject = useRef<string | null>(null)
+  const projectId = useEditorStore((s) => s.program.id)
   const blocks = useEditorStore((s) => s.program.blocks)
   const select = useEditorStore((s) => s.select)
   const setDragging = useEditorStore((s) => s.setDragging)
@@ -55,19 +58,36 @@ function Canvas() {
   const layout = useMemo(() => layoutProgram(blocks), [blocks])
   const active = useEditorStore(s => s.activeId)
   const selected = useEditorStore(s => s.selectedId)
-  const { setCenter, getZoom, viewportInitialized } = useReactFlow()
+  const { setCenter, getViewport, viewportInitialized } = useReactFlow()
   useEffect(() => {
-    if (!viewportInitialized || !window.matchMedia("(max-width: 1023px)").matches) return
+    if (!compact) {
+      positionedProject.current = null
+      return
+    }
+    if (!viewportInitialized || !canvas.current) return
+    const initial = positionedProject.current !== projectId
     const target = active || selected
+    if (!initial && !target) return
     const node = target ? layout.nodes.find(n => n.id === target) : layout.nodes[0]
     if (!node) return
     const frame = requestAnimationFrame(() => {
-      const zoom = Math.max(0.95, getZoom())
-      const offset = target ? 0 : Math.min(210, window.innerHeight * 0.24)
-      setCenter(node.x + NODE_W / 2, node.y + NODE_H / 2 + offset, { zoom })
+      if (!canvas.current) return
+      const { clientWidth: width, clientHeight: height } = canvas.current
+      const viewport = getViewport()
+      const centerX = node.x + NODE_W / 2
+      const centerY = node.y + NODE_H / 2
+      const screenX = centerX * viewport.zoom + viewport.x
+      const screenY = centerY * viewport.zoom + viewport.y
+      const marginX = Math.min(width / 3, NODE_W * viewport.zoom / 2 + 12)
+      const marginY = Math.min(height / 3, NODE_H * viewport.zoom / 2 + 12)
+      if (!initial && screenX >= marginX && screenX <= width - marginX && screenY >= marginY && screenY <= height - marginY) return
+      const zoom = initial ? Math.min(1, (width - 32) / NODE_W) : viewport.zoom
+      const topOffset = initial && !target ? Math.max(0, height / 2 - 60) / zoom : 0
+      positionedProject.current = projectId
+      void setCenter(centerX, centerY + topOffset, { zoom })
     })
     return () => cancelAnimationFrame(frame)
-  }, [active, selected, layout, viewportInitialized, setCenter, getZoom])
+  }, [active, selected, layout, viewportInitialized, setCenter, getViewport, compact, projectId])
   const issues = useMemo(() => validateProgram(blocks), [blocks])
 
   const nodes = useMemo<FlowNodeType[]>(
@@ -88,6 +108,7 @@ function Canvas() {
 
   return (
     <div
+      ref={canvas}
       className="flow-animated relative h-full w-full bg-canvas"
       onDragEnd={() => setDragging(null)}
       onDragOver={(event) => event.preventDefault()}
@@ -97,14 +118,14 @@ function Canvas() {
         nodes={nodes}
         edges={[]}
         nodeTypes={nodeTypes}
-        fitView
+        fitView={!compact}
         fitViewOptions={{ padding: 0.2, maxZoom: 1 }}
         minZoom={0.2}
         maxZoom={2}
         nodesDraggable={false}
         nodesConnectable={false}
         elementsSelectable={false}
-        panOnScroll
+        panOnScroll={!compact}
         zoomOnDoubleClick={false}
         onPaneClick={() => select(null)}
         // A node handler keeps React Flow from disabling pointer events on non-selectable nodes.
@@ -132,10 +153,10 @@ function Canvas() {
   )
 }
 
-export function FlowCanvas() {
+export function FlowCanvas({ compact }: { compact: boolean }) {
   return (
     <ReactFlowProvider>
-      <Canvas />
+      <Canvas compact={compact} />
     </ReactFlowProvider>
   )
 }

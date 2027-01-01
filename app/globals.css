@@ -170,43 +170,50 @@
   }
 }
 
-@media (max-width: 1023px) {
-  .editor-header { padding: 0 8px; gap: 4px; }
-  .editor-header [role="separator"], .editor-header [data-slot="separator"] { display: none; }
-  .editor-header button, .run-tools button, .react-flow__panel button, .phone-sheet button {
+@media (width < 64rem) {
+  .editor-shell {
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+  .editor-header button, .react-flow__panel button, .phone-sheet button,
+  .run-input-form button {
     min-height: 44px;
     min-width: 44px;
     touch-action: manipulation;
   }
-  .editor-header button { padding-inline: 8px; }
-  .editor-header input { padding-inline: 4px; }
-  input, textarea, select { font-size: 16px !important; }
-  .run-tools { gap: 6px; padding: 4px; }
-  .run-tools button { padding-inline: 8px; font-size: 14px; }
-  .run-tools select { height: 44px; min-width: 0; max-width: 145px; }
+  input:not([type="checkbox"]), textarea, select { font-size: 16px !important; }
+  .run-tools select { height: 44px; }
+  .run-tools button { padding-inline: 8px; }
   .phone-sheet {
-    display: block; position: fixed; top: auto; bottom: 0; left: 50%;
-    translate: -50% 0; width: min(100%, 34rem); max-width: 100%;
-    height: min(80dvh, 610px); padding: 0 0 env(safe-area-inset-bottom);
-    border-radius: 20px 20px 0 0; overflow: hidden;
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    top: auto;
+    bottom: 0;
+    left: 50%;
+    translate: -50% 0;
+    width: min(100%, 34rem);
+    max-width: 100%;
+    height: min(82dvh, 660px);
+    gap: 0;
+    padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    border-radius: 20px 20px 0 0;
+    overflow: hidden;
   }
-  .phone-sheet form > div:first-child { padding-right: 60px; }
-  .phone-sheet form input, .phone-sheet form [role=combobox], .phone-sheet input { min-height: 44px; }
-  .phone-sheet .form-actions { position: sticky; bottom: 0; background: var(--popover); }
-  .phone-sheet [data-slot=dialog-close] { background: var(--popover); }
-  .phone-sheet * { overscroll-behavior: contain; }
+  .phone-sheet input:not([type="checkbox"]), .phone-sheet [role=combobox], .run-input-form input { min-height: 44px; }
+  .phone-sheet [data-slot=dialog-close] { top: 2px; right: max(4px, env(safe-area-inset-right)); }
+  .phone-sheet .block-form { display: grid; height: 100%; grid-template-rows: auto minmax(0, 1fr) auto; }
+  .phone-sheet .block-form-fields { overflow-y: auto; overscroll-behavior: contain; }
+  .phone-sheet .form-actions { padding-block: 8px; }
   .flow-overlay-item button { width: 46px; height: 46px; }
-  .flow-overlay-item button > span { width: 32px; height: 32px; color: var(--foreground); }
-  .flow-overlay-item button svg { width: 18px; height: 18px; }
-  [aria-label="Run console"] { padding-bottom: max(8px, env(safe-area-inset-bottom)); }
-  [aria-label="Run console"] button { width: 44px; height: 44px; }
+  .flow-overlay-item button > span { width: 30px; height: 30px; color: var(--foreground); }
+  .flow-overlay-item button svg { width: 16px; height: 16px; }
 }
-@media (max-width: 359px) {
-  .run-tools button { padding-inline: 6px; }
-  .run-tools button:not([aria-label]) svg { display: none; }
+@media (40rem <= width < 64rem) and (height < 32rem) {
+  .editor-header { grid-template-columns: minmax(0, 1fr) auto auto; }
+  .editor-header > :nth-child(2) { grid-area: 1 / 2; }
+  .editor-header > :nth-child(3) { grid-area: 1 / 3; }
 }
-@media (max-width: 1023px) and (max-height: 520px) {
-  .phone-sheet { height: 96dvh; }
-  .phone-sheet ul[aria-label="Available blocks"] + p { display: none; }
-  .phone-sheet .form-actions { padding-block: 6px; }
+@media (width < 64rem) and (height < 32rem) {
+  .phone-sheet { height: min(94dvh, calc(100dvh - env(safe-area-inset-top))); }
+  .phone-sheet .block-form-heading { padding-block: 8px; }
+  .console-details[data-waiting=true] { display: none; }
 }

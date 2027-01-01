@@ -29,7 +29,13 @@ export function InsertButton({ location, x, y }: { location: Location; x: number
       className="flow-overlay-item pointer-events-auto absolute left-0 top-0"
       style={{ transform: `translate(${x}px, ${y}px)` }}
     >
-      <Popover open={open} onOpenChange={setOpen}>
+      <Popover open={open} onOpenChange={(next) => {
+        if (next && window.matchMedia("(width < 64rem)").matches) {
+          useEditorStore.getState().openBlocks(location)
+        } else {
+          setOpen(next)
+        }
+      }}>
         <PopoverTrigger
           aria-label="Insert a block here"
           onDragOver={(event) => {
@@ -65,7 +71,7 @@ export function InsertButton({ location, x, y }: { location: Location; x: number
             <Plus className="size-3" aria-hidden="true" />
           </span>
         </PopoverTrigger>
-        <PopoverContent className="w-72 p-0" side={open && window.matchMedia("(max-width: 1023px)").matches ? "bottom" : "right"} align="start" initialFocus={false} sideOffset={8}>
+        <PopoverContent className="w-72 p-0" side="right" align="start" initialFocus={false} sideOffset={8}>
           <Command>
             <CommandInput placeholder="Search blocks…" aria-label="Search blocks" />
             <CommandList className="max-h-[min(20rem,calc(var(--available-height)-4rem))]">

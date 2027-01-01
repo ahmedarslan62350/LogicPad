@@ -45,7 +45,7 @@ function hasDraft() {
   return true
 }
 
-export function ProjectFiles({ ready, running }: { ready: boolean; running: boolean }) {
+export function ProjectFiles({ ready, running, labeled = false }: { ready: boolean; running: boolean; labeled?: boolean }) {
   const picker = useRef<HTMLInputElement>(null)
 
   async function upload(file: File) {
@@ -83,12 +83,12 @@ export function ProjectFiles({ ready, running }: { ready: boolean; running: bool
         event.target.value = ""
         if (file) void upload(file)
       }} />
-      <Button variant="ghost" size="icon" aria-label="Upload" title="Open a project" disabled={!ready || running}
+      <Button className={labeled ? "h-11 justify-start" : undefined} variant="ghost" size={labeled ? "default" : "icon"} aria-label="Upload" title="Open a project" disabled={!ready || running}
         onClick={() => { if (!hasDraft()) picker.current?.click() }}>
-        <Upload />
+        <Upload /> {labeled && "Upload project"}
       </Button>
-      <Button variant="ghost" size="icon" aria-label="Download" title="Download project" disabled={!ready} onClick={download}>
-        <Download />
+      <Button className={labeled ? "h-11 justify-start" : undefined} variant="ghost" size={labeled ? "default" : "icon"} aria-label="Download" title="Download project" disabled={!ready} onClick={download}>
+        <Download /> {labeled && "Download project"}
       </Button>
     </>
   )

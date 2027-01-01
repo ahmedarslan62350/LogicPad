@@ -1,12 +1,13 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { Plus, Keyboard, Moon, PanelLeft, PanelRight, Redo2, Sun, Undo2, Workflow } from "lucide-react"
+import { Ellipsis, Plus, Keyboard, Moon, PanelLeft, PanelRight, Redo2, Sun, Undo2, Workflow } from "lucide-react"
 import { useTheme } from "next-themes"
 import { Button } from "@/components/ui/button"
 import { Separator } from "@/components/ui/separator"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { Kbd } from "@/components/ui/kbd"
+import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@/components/ui/popover"
 import { useEditorStore } from "@/lib/store/editor-store"
 import { EditorSettings, useEditorSettings } from "./editor-settings"
 import { ProjectFiles } from "./project-files"
@@ -51,7 +52,7 @@ function IconButton({
   )
 }
 
-export function TopBar() {
+export function TopBar({ compact }: { compact: boolean }) {
   const name = useEditorStore((s) => s.program.name)
   const rename = useEditorStore((s) => s.rename)
   const undo = useEditorStore((s) => s.undo)
@@ -61,6 +62,7 @@ export function TopBar() {
   const leftOpen = useEditorStore((s) => s.leftOpen)
   const rightOpen = useEditorStore((s) => s.rightOpen)
   const toggleLeft = useEditorStore((s) => s.toggleLeft)
+  const openBlocks = useEditorStore((s) => s.openBlocks)
   const toggleRight = useEditorStore((s) => s.toggleRight)
   const setShortcutsOpen = useEditorStore((s) => s.setShortcutsOpen)
   const ready = useEditorStore((s) => s.hydrated)
@@ -72,16 +74,15 @@ export function TopBar() {
   const dark = mounted && resolvedTheme === "dark"
 
   return (
-    <header className="editor-header relative flex min-h-14 shrink-0 flex-wrap items-center gap-2 border-b bg-background px-3 py-1.5 lg:h-14 lg:flex-nowrap lg:py-0">
-      <div className="flex min-w-32 flex-1 items-center gap-2">
-      <Button className="lg:hidden" variant="outline" onClick={() => toggleLeft(true)}><Plus /> Blocks</Button>
-      <div className="hidden lg:flex items-center gap-2 pr-1">
+    <header className="editor-header relative grid shrink-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-1 gap-y-1.5 border-b bg-background px-2 py-1.5 lg:flex lg:h-14 lg:gap-2 lg:px-3 lg:py-0">
+      <div className="flex min-w-0 flex-1 items-center gap-2">
+      <div className="hidden shrink-0 items-center gap-2 min-[380px]:flex lg:pr-1">
         <span className="flex size-8 items-center justify-center rounded-lg bg-foreground text-background">
           <Workflow className="size-4" aria-hidden="true" />
         </span>
-        <span className="hidden text-sm font-semibold tracking-tight md:inline">LogicPad</span>
+        <span className="hidden text-sm font-semibold tracking-tight lg:inline">LogicPad</span>
       </div>
-      <Separator orientation="vertical" className="mx-1 h-6! self-center" />
+      <Separator orientation="vertical" className="mx-1 hidden h-6! self-center lg:block" />
       <span className="hidden lg:contents"><IconButton label={leftOpen ? "Hide blocks panel" : "Show blocks panel"} onClick={() => toggleLeft()} pressed={leftOpen}>
         <PanelLeft />
       </IconButton></span>
@@ -94,30 +95,43 @@ export function TopBar() {
         onChange={(e) => rename(e.target.value)}
         onBlur={(e) => !e.target.value.trim() && rename("Untitled flowchart")}
         onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
-        className="h-8 min-w-0 max-w-64 flex-1 truncate rounded-md border border-transparent bg-transparent px-2 text-sm font-medium outline-none hover:border-border focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30"
+        className="h-11 min-w-0 max-w-64 flex-1 truncate rounded-md border border-transparent bg-transparent px-1 text-base font-medium outline-none hover:border-border focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 lg:h-8 lg:max-w-44 lg:px-2 lg:text-sm xl:max-w-64"
       />
       </div>
 
-      <div className="order-3 flex w-full justify-center lg:absolute lg:left-1/2 lg:order-none lg:w-auto lg:-translate-x-1/2">
-        <RunToolbar />
+      <div className="col-span-2 row-start-2 flex min-w-0 items-center justify-between gap-1.5 lg:absolute lg:left-1/2 lg:-translate-x-1/2">
+        <Button className="h-11 shrink-0 px-2.5 lg:hidden" variant="outline" onClick={() => openBlocks()}><Plus /> Blocks</Button>
+        <RunToolbar compact={compact} />
       </div>
 
-      <div className="order-2 ml-auto flex shrink-0 items-center gap-0.5 lg:order-none">
+      <div className="col-start-2 row-start-1 ml-auto flex shrink-0 items-center lg:gap-0.5">
         <IconButton label="Undo" shortcut="⌘Z" onClick={undo} disabled={!canUndo}>
           <Undo2 />
         </IconButton>
         <IconButton label="Redo" shortcut="⌘⇧Z" onClick={redo} disabled={!canRedo}>
           <Redo2 />
         </IconButton>
-        {showProjectFiles && <ProjectFiles ready={ready} running={!!session} />}
-        <Separator orientation="vertical" className="mx-1 h-6! self-center" />
+        {showProjectFiles && <div className="hidden lg:flex"><ProjectFiles ready={ready} running={!!session} /></div>}
+        <Separator orientation="vertical" className="mx-1 hidden h-6! self-center lg:block" />
         <EditorSettings />
+        <Popover>
+          <PopoverTrigger render={<Button className="lg:hidden" variant="ghost" size="icon" aria-label="More editor actions" />}>
+            <Ellipsis />
+          </PopoverTrigger>
+          <PopoverContent align="end" className="w-56 gap-1">
+            <PopoverTitle className="px-2 py-1.5">Project actions</PopoverTitle>
+            {showProjectFiles && <ProjectFiles ready={ready} running={!!session} labeled />}
+            <Button className="h-11 justify-start" variant="ghost" onClick={() => setTheme(dark ? "light" : "dark")}>
+              {dark ? <Sun /> : <Moon />} {dark ? "Light theme" : "Dark theme"}
+            </Button>
+          </PopoverContent>
+        </Popover>
         <span className="hidden lg:contents"><IconButton label="Keyboard shortcuts" shortcut="?" onClick={() => setShortcutsOpen(true)}>
           <Keyboard />
         </IconButton></span>
-        <IconButton label={dark ? "Switch to light theme" : "Switch to dark theme"} onClick={() => setTheme(dark ? "light" : "dark")}>
+        <span className="hidden lg:contents"><IconButton label={dark ? "Switch to light theme" : "Switch to dark theme"} onClick={() => setTheme(dark ? "light" : "dark")}>
           {dark ? <Sun /> : <Moon />}
-        </IconButton>
+        </IconButton></span>
         <span className="hidden lg:contents"><IconButton
           label={rightOpen ? "Hide properties panel" : "Show properties panel"}
           onClick={() => toggleRight()}

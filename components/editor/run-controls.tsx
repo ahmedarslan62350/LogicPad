@@ -1,7 +1,7 @@
 "use client"
 
 import { createContext, useContext, useEffect, useRef, useState, type RefObject } from "react"
-import { Play, Square, StepForward, X } from "lucide-react"
+import { ChevronDown, ChevronUp, Play, Square, StepForward, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
@@ -73,10 +73,6 @@ export function RunProvider({ children }: { children: React.ReactNode }) {
     return () => highlight(null)
   }, [blocks])
 
-  useEffect(() => {
-    if (output.current) output.current.scrollTop = output.current.scrollHeight
-  }, [lines])
-
   function advance(current: Session, value?: string) {
     if (useEditorStore.getState().program.blocks !== blocks) return
     try {
@@ -134,19 +130,25 @@ export function RunProvider({ children }: { children: React.ReactNode }) {
   return <RunContext.Provider value={{ ready, mode, setMode, session, status, isError, lines, variables, output, start, advance, finish }}>{children}</RunContext.Provider>
 }
 
-export function RunToolbar() {
+export function RunToolbar({ compact }: { compact: boolean }) {
   const { ready, mode, setMode, session, start, advance, finish } = useRunState()
+  const stepping = !!session && mode === "Step by Step"
   return (
-    <div className="run-tools flex items-center overflow-hidden rounded-md border bg-background" role="group" aria-label="Run controls">
-      <Button className="rounded-none" variant="ghost" size="sm" onClick={start} disabled={!ready || !!session}>
+    <div className="run-tools flex min-w-0 items-center rounded-md border bg-background" role="group" aria-label="Run controls">
+      <Button
+        className={`h-8 rounded-l-[5px] rounded-r-none bg-black text-white hover:bg-black/85 dark:bg-white dark:text-black dark:hover:bg-white/85 ${stepping ? "hidden lg:inline-flex" : ""}`}
+        size="sm"
+        onClick={start}
+        disabled={!ready || !!session}
+      >
         <Play /> Run
       </Button>
-      <select aria-label="Run mode" className="h-8 max-w-32 border-l bg-background px-1.5 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      <select aria-label="Run mode" className="h-8 min-w-0 max-w-32 border-l bg-background px-1.5 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring"
         value={mode} onChange={e => setMode(e.target.value as Mode)}>
-        {Object.keys(delays).map(label => <option key={label}>{label}</option>)}
+        {Object.keys(delays).map(label => <option key={label} value={label}>{compact && label === "Step by Step" ? "Step" : label}</option>)}
       </select>
-      {session && mode === "Step by Step" && (
-        <Button className="rounded-none border-l" size="sm" variant="ghost" disabled={!!session.input} onClick={() => advance(session)}><StepForward /> Next</Button>
+      {stepping && (
+        <Button className="order-first rounded-none lg:order-none lg:border-l" size="sm" variant="ghost" disabled={!!session.input} onClick={() => advance(session)}><StepForward /> Next</Button>
       )}
       {session && <Button className="rounded-none border-l" size="icon-sm" variant="ghost" aria-label="Stop" onClick={() => finish("Stopped")}><Square /></Button>}
     </div>
@@ -156,23 +158,39 @@ export function RunToolbar() {
 export function RunConsole() {
   const { status, session, isError, lines, variables, output, advance, finish } = useRunState()
   const showVariables = useEditorSettings((s) => s.showVariables)
+  const [collapsed, setCollapsed] = useState(false)
+  const [view, setView] = useState<"output" | "variables">("output")
+  const viewingVariables = showVariables && view === "variables"
   const input = session?.input
   const form = session && input ? <RunInputForm request={input} submit={(value) => advance(session, value)} /> : null
+  useEffect(() => {
+    if (output.current) output.current.scrollTop = output.current.scrollHeight
+  }, [lines, collapsed, viewingVariables, output])
+
   if (!status && !session) return null
   return (
-    <section aria-label="Run console" className={`order-last shrink-0 border-t px-4 py-2 ${isError ? "border-red-300 bg-red-50/80 dark:border-red-900 dark:bg-red-950/30" : "bg-muted/40"}`}>
-      <div className="flex items-center gap-3 text-xs">
+    <section aria-label="Run console" className={`run-console order-last shrink-0 border-t px-3 py-1 lg:px-4 lg:py-2 ${isError ? "border-red-300 bg-red-50/80 dark:border-red-900 dark:bg-red-950/30" : "bg-muted/40"}`}>
+      <div className="flex min-w-0 items-center gap-2 text-xs">
         <strong>Console</strong>
-        <span role={isError ? "alert" : "status"} className={`max-h-14 overflow-auto break-words ${isError ? "font-medium text-red-700 dark:text-red-400" : ""}`}>
+        <span role={isError ? "alert" : "status"} className={`max-h-14 min-w-0 flex-1 overflow-auto wrap-anywhere ${isError ? "font-medium text-red-700 dark:text-red-400" : ""}`}>
           {input ? "Waiting for input" : session ? "Next: " + summarize(session.next) : isError ? `Error: ${status}` : status}
         </span>
-        <Button className="ml-auto" variant="ghost" size="sm" aria-label="Close console" onClick={() => finish("")}><X /></Button>
+        <Button className="size-11 lg:hidden" variant="ghost" size="icon" aria-label={collapsed ? "Expand console" : "Collapse console"} aria-expanded={!collapsed} onClick={() => setCollapsed(!collapsed)}>
+          {collapsed ? <ChevronUp /> : <ChevronDown />}
+        </Button>
+        <Button className="size-11 lg:size-8" variant="ghost" size="icon" aria-label="Close console" onClick={() => { setCollapsed(false); setView("output"); finish("") }}><X /></Button>
       </div>
-      <div className="flex min-w-0 items-start gap-3">
-        <pre ref={output} className="max-h-[16dvh] min-w-0 flex-1 overflow-auto whitespace-pre-wrap break-all text-sm">{lines.join("\n")}</pre>
+      <div className={`console-details min-w-0 lg:flex lg:items-start lg:gap-3 ${collapsed ? "hidden" : "block"}`} data-waiting={!!input && !session?.inputInDialog}>
         {showVariables && (
-          <section aria-label="Debug variables" className="max-h-[16dvh] w-2/5 min-w-0 max-w-80 overflow-auto border-l pl-3">
-            <h2 className="text-xs font-semibold">Debug variables</h2>
+          <div className="flex items-center gap-1 lg:hidden" role="group" aria-label="Console view">
+            <Button className="h-11" variant={viewingVariables ? "ghost" : "secondary"} size="sm" aria-pressed={!viewingVariables} onClick={() => setView("output")}>Output</Button>
+            <Button className="h-11" variant={viewingVariables ? "secondary" : "ghost"} size="sm" aria-pressed={viewingVariables} onClick={() => setView("variables")}>Variables</Button>
+          </div>
+        )}
+        <pre ref={output} className={`max-h-[16dvh] min-w-0 flex-1 overflow-auto whitespace-pre-wrap wrap-anywhere text-sm lg:block ${viewingVariables ? "hidden" : "block"}`}>{lines.join("\n")}</pre>
+        {showVariables && (
+          <section aria-label="Debug variables" className={`max-h-[16dvh] min-w-0 overflow-auto lg:block lg:w-2/5 lg:max-w-80 lg:border-l lg:pl-3 ${viewingVariables ? "block" : "hidden"}`}>
+            <h2 className="sr-only text-xs font-semibold lg:not-sr-only">Debug variables</h2>
             {variables.length ? (
               <dl className="mt-1 grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-x-2 gap-y-1 break-all font-mono text-xs">
                 {variables.map(({ name, value }) => (
@@ -200,12 +218,12 @@ export function RunConsole() {
 
 function RunInputForm({ request, submit }: { request: InputRequest; submit: (value: string) => void }) {
   return (
-    <form className="mt-2 flex items-end gap-2" onSubmit={(event) => {
+    <form className="run-input-form mt-2 flex items-end gap-2" onSubmit={(event) => {
       event.preventDefault()
       const value = new FormData(event.currentTarget).get("value")
       if (typeof value === "string") submit(value)
     }}>
-      <label className="flex min-w-0 flex-1 flex-col gap-1 text-xs font-medium">
+      <label className="flex min-w-0 flex-1 flex-col gap-1 wrap-anywhere text-xs font-medium">
         {request.prompt}
         <Input
           name="value"

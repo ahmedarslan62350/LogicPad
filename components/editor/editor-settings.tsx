@@ -56,10 +56,10 @@ export function EditorSettings() {
       <PopoverTrigger render={<Button variant="ghost" size="icon" aria-label="Editor settings" title="Editor settings" />}>
         <Settings />
       </PopoverTrigger>
-      <PopoverContent align="end" sideOffset={8} className="w-64 gap-1">
+      <PopoverContent align="end" sideOffset={8} className="max-h-(--available-height) w-64 gap-0 overflow-y-auto overscroll-contain">
         <PopoverTitle className="px-2 pt-1.5 pb-2 font-semibold">Editor settings</PopoverTitle>
         {options.map(([key, label]) => (
-          <label key={key} className="flex min-h-9 cursor-pointer items-center gap-2.5 rounded-md px-2 py-1 hover:bg-muted">
+          <label key={key} className="flex min-h-11 shrink-0 cursor-pointer items-center gap-2.5 rounded-md px-2 py-1 hover:bg-muted lg:min-h-9">
             <input
               type="checkbox"
               className="size-4 shrink-0 accent-foreground"

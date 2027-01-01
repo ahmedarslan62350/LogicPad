@@ -62,6 +62,7 @@ interface EditorState {
   draggingKind: BlockKind | null
   focusRequest: number
   leftOpen: boolean
+  insertLocation: Location | null
   rightOpen: boolean
   rightWidth: number
   shortcutsOpen: boolean
@@ -85,6 +86,7 @@ interface EditorState {
   duplicate: (id: string) => void
   setDragging: (kind: BlockKind | null) => void
   toggleLeft: (open?: boolean) => void
+  openBlocks: (location?: Location) => void
   toggleRight: (open?: boolean) => void
   setRightWidth: (width: number) => void
   setShortcutsOpen: (open: boolean) => void
@@ -124,6 +126,7 @@ export const useEditorStore = create<EditorState>((set, get) => {
     focusRequest: 0,
     leftOpen: true,
     rightOpen: true,
+    insertLocation: null,
     rightWidth: 320,
     shortcutsOpen: false,
 
@@ -260,6 +263,7 @@ export const useEditorStore = create<EditorState>((set, get) => {
 
     setDragging: (draggingKind) => set({ draggingKind }),
     toggleLeft: (open) => set((s) => ({ leftOpen: open ?? !s.leftOpen })),
+    openBlocks: (location) => set({ leftOpen: true, rightOpen: false, insertLocation: location ?? null }),
     toggleRight: (open) => set((s) => ({ rightOpen: open ?? !s.rightOpen })),
     setRightWidth: (width) => set({ rightWidth: Math.round(Math.max(280, Math.min(520, width))) }),
     setShortcutsOpen: (shortcutsOpen) => set({ shortcutsOpen }),
