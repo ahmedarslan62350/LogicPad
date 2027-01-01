@@ -8,6 +8,7 @@ import { Separator } from "@/components/ui/separator"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { Kbd } from "@/components/ui/kbd"
 import { useEditorStore } from "@/lib/store/editor-store"
+import { EditorSettings, useEditorSettings } from "./editor-settings"
 import { ProjectFiles } from "./project-files"
 import { RunToolbar, useRunState } from "./run-controls"
 
@@ -63,6 +64,7 @@ export function TopBar() {
   const toggleRight = useEditorStore((s) => s.toggleRight)
   const setShortcutsOpen = useEditorStore((s) => s.setShortcutsOpen)
   const ready = useEditorStore((s) => s.hydrated)
+  const showProjectFiles = useEditorSettings((s) => s.showProjectFiles)
   const { session } = useRunState()
   const { resolvedTheme, setTheme } = useTheme()
   const [mounted, setMounted] = useState(false)
@@ -71,7 +73,7 @@ export function TopBar() {
 
   return (
     <header className="editor-header relative flex min-h-14 shrink-0 flex-wrap items-center gap-2 border-b bg-background px-3 py-1.5 lg:h-14 lg:flex-nowrap lg:py-0">
-      <div className="flex min-w-0 flex-1 items-center gap-2">
+      <div className="flex min-w-32 flex-1 items-center gap-2">
       <Button className="lg:hidden" variant="outline" onClick={() => toggleLeft(true)}><Plus /> Blocks</Button>
       <div className="hidden lg:flex items-center gap-2 pr-1">
         <span className="flex size-8 items-center justify-center rounded-lg bg-foreground text-background">
@@ -107,8 +109,9 @@ export function TopBar() {
         <IconButton label="Redo" shortcut="⌘⇧Z" onClick={redo} disabled={!canRedo}>
           <Redo2 />
         </IconButton>
-        <ProjectFiles ready={ready} running={!!session} />
+        {showProjectFiles && <ProjectFiles ready={ready} running={!!session} />}
         <Separator orientation="vertical" className="mx-1 h-6! self-center" />
+        <EditorSettings />
         <span className="hidden lg:contents"><IconButton label="Keyboard shortcuts" shortcut="?" onClick={() => setShortcutsOpen(true)}>
           <Keyboard />
         </IconButton></span>

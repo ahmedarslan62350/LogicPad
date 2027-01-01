@@ -3,15 +3,24 @@
 import { createContext, useContext, useEffect, useRef, useState, type RefObject } from "react"
 import { Play, Square, StepForward, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
+import { Input } from "@/components/ui/input"
 import { useEditorStore } from "@/lib/store/editor-store"
 import { summarize } from "@/lib/flow/blocks"
-import { run } from "@/lib/flow/run"
+import { run, type DebugVariable, type InputRequest } from "@/lib/flow/run"
 import { validateProgram } from "@/lib/flow/validate"
 import type { Block } from "@/lib/flow/types"
+import { useEditorSettings } from "./editor-settings"
 
 const delays = { "Step by Step": 0, Slow: 1000, Fast: 100 }
 type Mode = keyof typeof delays
-type Session = { iterator: ReturnType<typeof run>; next: Block; count: number }
+type Session = {
+  iterator: ReturnType<typeof run>
+  next: Block
+  count: number
+  input?: InputRequest
+  inputInDialog?: boolean
+}
 type RunState = {
   ready: boolean
   mode: Mode
@@ -20,9 +29,10 @@ type RunState = {
   status: string
   isError: boolean
   lines: string[]
+  variables: DebugVariable[]
   output: RefObject<HTMLPreElement | null>
   start: () => void
-  advance: (current: Session) => void
+  advance: (current: Session, value?: string) => void
   finish: (message: string, errorId?: string | null) => void
 }
 
@@ -46,6 +56,7 @@ export function RunProvider({ children }: { children: React.ReactNode }) {
   const [status, setStatus] = useState("")
   const [isError, setIsError] = useState(false)
   const [lines, setLines] = useState<string[]>([])
+  const [variables, setVariables] = useState<DebugVariable[]>([])
   const output = useRef<HTMLPreElement>(null)
 
   function finish(message: string, errorId: string | null = null) {
@@ -58,6 +69,7 @@ export function RunProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     finish("")
     setLines([])
+    setVariables([])
     return () => highlight(null)
   }, [blocks])
 
@@ -65,13 +77,16 @@ export function RunProvider({ children }: { children: React.ReactNode }) {
     if (output.current) output.current.scrollTop = output.current.scrollHeight
   }, [lines])
 
-  function advance(current: Session) {
+  function advance(current: Session, value?: string) {
     if (useEditorStore.getState().program.blocks !== blocks) return
     try {
       if (current.count >= 10000) throw new Error("Stopped at 10,000 steps. Check your loops.")
-      const result = current.iterator.next()
+      const result = current.iterator.next(value)
       if (result.done) {
         finish("Finished")
+      } else if (result.value.kind === "inputRequest") {
+        setSession({ ...current, input: result.value, inputInDialog: useEditorSettings.getState().useInputPrompt })
+        highlight(current.next.id)
       } else {
         setSession({ iterator: current.iterator, next: result.value, count: current.count + 1 })
         highlight(result.value.id)
@@ -82,13 +97,14 @@ export function RunProvider({ children }: { children: React.ReactNode }) {
   }
 
   useEffect(() => {
-    if (!session || !delays[mode]) return
+    if (!session || session.input || !delays[mode]) return
     const timer = window.setTimeout(() => advance(session), delays[mode])
     return () => window.clearTimeout(timer)
   }, [session, mode, blocks])
 
   function start() {
     setLines([])
+    setVariables([])
     finish("")
     const issue = validateProgram(blocks).entries().next()
     if (!issue.done) {
@@ -96,9 +112,17 @@ export function RunProvider({ children }: { children: React.ReactNode }) {
       finish(problem.message, id)
       return
     }
-    const iterator = run(blocks, line => setLines(old => [...old.slice(-199), line.slice(0, 4096)]))
+    function print(line: string) {
+      setLines(old => [...old.slice(-199), line.slice(0, 4096)])
+    }
+    const iterator = run(blocks, print, {
+      inspect: setVariables,
+      onInput: (value) => {
+        if (useEditorSettings.getState().echoInput) print("> " + value)
+      },
+    })
     const first = iterator.next()
-    if (first.done) return finish("No executable blocks")
+    if (first.done || first.value.kind === "inputRequest") return finish("No executable blocks")
     const current = { iterator, next: first.value, count: 0 }
     if (mode === "Step by Step") advance(current)
     else {
@@ -107,7 +131,7 @@ export function RunProvider({ children }: { children: React.ReactNode }) {
     }
   }
 
-  return <RunContext.Provider value={{ ready, mode, setMode, session, status, isError, lines, output, start, advance, finish }}>{children}</RunContext.Provider>
+  return <RunContext.Provider value={{ ready, mode, setMode, session, status, isError, lines, variables, output, start, advance, finish }}>{children}</RunContext.Provider>
 }
 
 export function RunToolbar() {
@@ -122,7 +146,7 @@ export function RunToolbar() {
         {Object.keys(delays).map(label => <option key={label}>{label}</option>)}
       </select>
       {session && mode === "Step by Step" && (
-        <Button className="rounded-none border-l" size="sm" variant="ghost" onClick={() => advance(session)}><StepForward /> Next</Button>
+        <Button className="rounded-none border-l" size="sm" variant="ghost" disabled={!!session.input} onClick={() => advance(session)}><StepForward /> Next</Button>
       )}
       {session && <Button className="rounded-none border-l" size="icon-sm" variant="ghost" aria-label="Stop" onClick={() => finish("Stopped")}><Square /></Button>}
     </div>
@@ -130,18 +154,67 @@ export function RunToolbar() {
 }
 
 export function RunConsole() {
-  const { status, session, isError, lines, output, finish } = useRunState()
+  const { status, session, isError, lines, variables, output, advance, finish } = useRunState()
+  const showVariables = useEditorSettings((s) => s.showVariables)
+  const input = session?.input
+  const form = session && input ? <RunInputForm request={input} submit={(value) => advance(session, value)} /> : null
   if (!status && !session) return null
   return (
     <section aria-label="Run console" className={`order-last shrink-0 border-t px-4 py-2 ${isError ? "border-red-300 bg-red-50/80 dark:border-red-900 dark:bg-red-950/30" : "bg-muted/40"}`}>
       <div className="flex items-center gap-3 text-xs">
         <strong>Console</strong>
         <span role={isError ? "alert" : "status"} className={`max-h-14 overflow-auto break-words ${isError ? "font-medium text-red-700 dark:text-red-400" : ""}`}>
-          {session ? "Next: " + summarize(session.next) : isError ? `Error: ${status}` : status}
+          {input ? "Waiting for input" : session ? "Next: " + summarize(session.next) : isError ? `Error: ${status}` : status}
         </span>
         <Button className="ml-auto" variant="ghost" size="sm" aria-label="Close console" onClick={() => finish("")}><X /></Button>
       </div>
-      <pre ref={output} className="max-h-[20dvh] overflow-auto whitespace-pre-wrap break-all text-sm">{lines.join("\n")}</pre>
+      <div className="flex min-w-0 items-start gap-3">
+        <pre ref={output} className="max-h-[16dvh] min-w-0 flex-1 overflow-auto whitespace-pre-wrap break-all text-sm">{lines.join("\n")}</pre>
+        {showVariables && (
+          <section aria-label="Debug variables" className="max-h-[16dvh] w-2/5 min-w-0 max-w-80 overflow-auto border-l pl-3">
+            <h2 className="text-xs font-semibold">Debug variables</h2>
+            {variables.length ? (
+              <dl className="mt-1 grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-x-2 gap-y-1 break-all font-mono text-xs">
+                {variables.map(({ name, value }) => (
+                  <div key={name} className="contents">
+                    <dt>{name}</dt>
+                    <dd className="text-muted-foreground">{value}</dd>
+                  </div>
+                ))}
+              </dl>
+            ) : <p className="mt-1 text-xs text-muted-foreground">No variables in scope.</p>}
+          </section>
+        )}
+      </div>
+      {form && (session?.inputInDialog ? (
+        <Dialog open onOpenChange={(open) => { if (!open) finish("Stopped") }}>
+          <DialogContent>
+            <DialogTitle>Program input</DialogTitle>
+            {form}
+          </DialogContent>
+        </Dialog>
+      ) : form)}
     </section>
+  )
+}
+
+function RunInputForm({ request, submit }: { request: InputRequest; submit: (value: string) => void }) {
+  return (
+    <form className="mt-2 flex items-end gap-2" onSubmit={(event) => {
+      event.preventDefault()
+      const value = new FormData(event.currentTarget).get("value")
+      if (typeof value === "string") submit(value)
+    }}>
+      <label className="flex min-w-0 flex-1 flex-col gap-1 text-xs font-medium">
+        {request.prompt}
+        <Input
+          name="value"
+          placeholder={request.type === "boolean" ? "true or false" : request.type + " value"}
+          autoComplete="off"
+          autoFocus
+        />
+      </label>
+      <Button type="submit" size="sm">Submit</Button>
+    </form>
   )
 }

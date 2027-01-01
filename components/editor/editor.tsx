@@ -6,7 +6,9 @@ import { cn } from "@/lib/utils"
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
 import { BlockPalette } from "./block-palette"
 import { DeleteDialog, ShortcutsDialog } from "./editor-dialogs"
+import { loadEditorSettings } from "./editor-settings"
 import { FlowCanvas } from "./flow-canvas"
+import { ProgramPanels } from "./program-panels"
 import { PropertiesPanel } from "./properties-panel"
 import { RunConsole, RunProvider } from "./run-controls"
 import { TopBar } from "./top-bar"
@@ -79,6 +81,7 @@ function useLocalPersistence() {
   const first = useRef(true)
 
   useEffect(() => {
+    loadEditorSettings()
     const s = useEditorStore.getState()
     s.hydrate(loadStoredProgram())
 
@@ -167,12 +170,15 @@ export function Editor() {
         >
           <BlockPalette />
         </aside>}
-        <main className="relative min-w-0 flex-1" aria-label="Flowchart editor">
-          {hydrated ? (
-            <FlowCanvas />
-          ) : (
-            <div className="flex h-full items-center justify-center bg-canvas text-sm text-muted-foreground">Loading your flowchart…</div>
-          )}
+        <main className="flex min-w-0 flex-1 flex-col" aria-label="Flowchart editor">
+          <div className="relative min-h-0 flex-1">
+            {hydrated ? (
+              <FlowCanvas />
+            ) : (
+              <div className="flex h-full items-center justify-center bg-canvas text-sm text-muted-foreground">Loading your flowchart…</div>
+            )}
+          </div>
+          <ProgramPanels />
         </main>
         {!compact && <aside
           aria-label="Properties"
