@@ -1,0 +1,212 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+@import 'shadcn/tailwind.css';
+@import '@xyflow/react/dist/base.css';
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --font-sans: var(--font-inter), 'Inter', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), 'JetBrains Mono', ui-monospace, monospace;
+
+  --color-canvas: var(--canvas);
+  --color-canvas-dot: var(--canvas-dot);
+  --color-node: var(--node);
+  --color-edge: var(--edge);
+
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --color-foreground: var(--foreground);
+  --color-background: var(--background);
+  --radius-sm: calc(var(--radius) * 0.5);
+  --radius-md: calc(var(--radius) * 0.75);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.5);
+  --radius-2xl: calc(var(--radius) * 2);
+  --radius-3xl: calc(var(--radius) * 2.5);
+  --radius-4xl: calc(var(--radius) * 3);
+  --shadow-soft: 0 1px 2px 0 oklch(0 0 0 / 0.04), 0 1px 1px 0 oklch(0 0 0 / 0.03);
+}
+
+/* Strictly monochrome: every token is a neutral gray. */
+:root {
+  color-scheme: light;
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.15 0 0);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.15 0 0);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.15 0 0);
+  --primary: oklch(0.15 0 0);
+  --primary-foreground: oklch(0.99 0 0);
+  --secondary: oklch(0.965 0 0);
+  --secondary-foreground: oklch(0.15 0 0);
+  --muted: oklch(0.965 0 0);
+  --muted-foreground: oklch(0.45 0 0);
+  --accent: oklch(0.95 0 0);
+  --accent-foreground: oklch(0.15 0 0);
+  --destructive: oklch(0.15 0 0);
+  --border: oklch(0.9 0 0);
+  --input: oklch(0.86 0 0);
+  --ring: oklch(0.15 0 0);
+  --canvas: oklch(0.982 0 0);
+  --canvas-dot: oklch(0.84 0 0);
+  --node: oklch(1 0 0);
+  --edge: oklch(0.35 0 0);
+  --chart-1: oklch(0.87 0 0);
+  --chart-2: oklch(0.556 0 0);
+  --chart-3: oklch(0.439 0 0);
+  --chart-4: oklch(0.371 0 0);
+  --chart-5: oklch(0.269 0 0);
+  --radius: 0.5rem;
+  --sidebar: oklch(1 0 0);
+  --sidebar-foreground: oklch(0.15 0 0);
+  --sidebar-primary: oklch(0.15 0 0);
+  --sidebar-primary-foreground: oklch(0.99 0 0);
+  --sidebar-accent: oklch(0.95 0 0);
+  --sidebar-accent-foreground: oklch(0.15 0 0);
+  --sidebar-border: oklch(0.9 0 0);
+  --sidebar-ring: oklch(0.15 0 0);
+}
+
+.dark {
+  color-scheme: dark;
+  --background: oklch(0.145 0 0);
+  --foreground: oklch(0.97 0 0);
+  --card: oklch(0.18 0 0);
+  --card-foreground: oklch(0.97 0 0);
+  --popover: oklch(0.19 0 0);
+  --popover-foreground: oklch(0.97 0 0);
+  --primary: oklch(0.97 0 0);
+  --primary-foreground: oklch(0.15 0 0);
+  --secondary: oklch(0.23 0 0);
+  --secondary-foreground: oklch(0.97 0 0);
+  --muted: oklch(0.23 0 0);
+  --muted-foreground: oklch(0.72 0 0);
+  --accent: oklch(0.26 0 0);
+  --accent-foreground: oklch(0.97 0 0);
+  --destructive: oklch(0.97 0 0);
+  --border: oklch(0.3 0 0);
+  --input: oklch(0.36 0 0);
+  --ring: oklch(0.97 0 0);
+  --canvas: oklch(0.165 0 0);
+  --canvas-dot: oklch(0.32 0 0);
+  --node: oklch(0.19 0 0);
+  --edge: oklch(0.75 0 0);
+  --chart-1: oklch(0.87 0 0);
+  --chart-2: oklch(0.7 0 0);
+  --chart-3: oklch(0.55 0 0);
+  --chart-4: oklch(0.45 0 0);
+  --chart-5: oklch(0.35 0 0);
+  --sidebar: oklch(0.145 0 0);
+  --sidebar-foreground: oklch(0.97 0 0);
+  --sidebar-primary: oklch(0.97 0 0);
+  --sidebar-primary-foreground: oklch(0.15 0 0);
+  --sidebar-accent: oklch(0.26 0 0);
+  --sidebar-accent-foreground: oklch(0.97 0 0);
+  --sidebar-border: oklch(0.3 0 0);
+  --sidebar-ring: oklch(0.97 0 0);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground font-sans;
+  }
+}
+
+/* Flow canvas: nodes and edges glide to their new positions after every layout pass. */
+.flow-animated .react-flow__node {
+  transition: transform 280ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.flow-animated .flow-edge-path {
+  transition: d 280ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.flow-animated .flow-overlay-item {
+  transition: transform 280ms cubic-bezier(0.2, 0.8, 0.2, 1), opacity 160ms ease;
+}
+
+.react-flow__attribution {
+  background: transparent;
+}
+.react-flow__attribution a {
+  color: var(--muted-foreground);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flow-animated .react-flow__node,
+  .flow-animated .flow-edge-path,
+  .flow-animated .flow-overlay-item {
+    transition: none;
+  }
+}
+
+@media (max-width: 1023px) {
+  .editor-header { padding: 0 8px; gap: 4px; }
+  .editor-header [role="separator"], .editor-header [data-slot="separator"] { display: none; }
+  .editor-header button, .run-tools button, .react-flow__panel button, .phone-sheet button {
+    min-height: 44px;
+    min-width: 44px;
+    touch-action: manipulation;
+  }
+  .editor-header button { padding-inline: 8px; }
+  .editor-header input { padding-inline: 4px; }
+  input, textarea, select { font-size: 16px !important; }
+  .run-tools { gap: 6px; padding: 4px; }
+  .run-tools button { padding-inline: 8px; font-size: 14px; }
+  .run-tools select { height: 44px; min-width: 0; max-width: 145px; }
+  .phone-sheet {
+    display: block; position: fixed; top: auto; bottom: 0; left: 50%;
+    translate: -50% 0; width: min(100%, 34rem); max-width: 100%;
+    height: min(80dvh, 610px); padding: 0 0 env(safe-area-inset-bottom);
+    border-radius: 20px 20px 0 0; overflow: hidden;
+  }
+  .phone-sheet form > div:first-child { padding-right: 60px; }
+  .phone-sheet form input, .phone-sheet form [role=combobox], .phone-sheet input { min-height: 44px; }
+  .phone-sheet .form-actions { position: sticky; bottom: 0; background: var(--popover); }
+  .phone-sheet [data-slot=dialog-close] { background: var(--popover); }
+  .phone-sheet * { overscroll-behavior: contain; }
+  .flow-overlay-item button { width: 46px; height: 46px; }
+  .flow-overlay-item button > span { width: 32px; height: 32px; color: var(--foreground); }
+  .flow-overlay-item button svg { width: 18px; height: 18px; }
+  [aria-label="Run console"] { padding-bottom: max(8px, env(safe-area-inset-bottom)); }
+  [aria-label="Run console"] button { width: 44px; height: 44px; }
+}
+@media (max-width: 359px) {
+  .run-tools button { padding-inline: 6px; }
+  .run-tools button:not([aria-label]) svg { display: none; }
+}
+@media (max-width: 1023px) and (max-height: 520px) {
+  .phone-sheet { height: 96dvh; }
+  .phone-sheet ul[aria-label="Available blocks"] + p { display: none; }
+  .phone-sheet .form-actions { padding-block: 6px; }
+}
