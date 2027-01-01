@@ -1,12 +1,15 @@
 "use client"
 
-import { Plus, Check, CircleAlert, Keyboard, Loader, Moon, PanelLeft, PanelRight, Redo2, Sun, Undo2, Workflow } from "lucide-react"
+import { useEffect, useState } from "react"
+import { Plus, Keyboard, Moon, PanelLeft, PanelRight, Redo2, Sun, Undo2, Workflow } from "lucide-react"
 import { useTheme } from "next-themes"
 import { Button } from "@/components/ui/button"
 import { Separator } from "@/components/ui/separator"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { Kbd } from "@/components/ui/kbd"
 import { useEditorStore } from "@/lib/store/editor-store"
+import { ProjectFiles } from "./project-files"
+import { RunToolbar, useRunState } from "./run-controls"
 
 function IconButton({
   label,
@@ -47,22 +50,6 @@ function IconButton({
   )
 }
 
-function SaveIndicator() {
-  const status = useEditorStore((s) => s.saveStatus)
-  const map = {
-    saved: { icon: Check, text: "Saved" },
-    saving: { icon: Loader, text: "Saving…" },
-    error: { icon: CircleAlert, text: "Not saved" },
-  }
-  const { icon: Icon, text } = map[status]
-  return (
-    <span className="hidden items-center gap-1.5 text-xs text-muted-foreground sm:flex" role="status" aria-live="polite">
-      <Icon className={status === "saving" ? "size-3.5 animate-spin" : "size-3.5"} aria-hidden="true" />
-      {text}
-    </span>
-  )
-}
-
 export function TopBar() {
   const name = useEditorStore((s) => s.program.name)
   const rename = useEditorStore((s) => s.rename)
@@ -75,11 +62,16 @@ export function TopBar() {
   const toggleLeft = useEditorStore((s) => s.toggleLeft)
   const toggleRight = useEditorStore((s) => s.toggleRight)
   const setShortcutsOpen = useEditorStore((s) => s.setShortcutsOpen)
+  const ready = useEditorStore((s) => s.hydrated)
+  const { session } = useRunState()
   const { resolvedTheme, setTheme } = useTheme()
-  const dark = resolvedTheme === "dark"
+  const [mounted, setMounted] = useState(false)
+  useEffect(() => setMounted(true), [])
+  const dark = mounted && resolvedTheme === "dark"
 
   return (
-    <header className="editor-header flex h-14 shrink-0 items-center gap-2 border-b bg-background px-3">
+    <header className="editor-header relative flex min-h-14 shrink-0 flex-wrap items-center gap-2 border-b bg-background px-3 py-1.5 lg:h-14 lg:flex-nowrap lg:py-0">
+      <div className="flex min-w-0 flex-1 items-center gap-2">
       <Button className="lg:hidden" variant="outline" onClick={() => toggleLeft(true)}><Plus /> Blocks</Button>
       <div className="hidden lg:flex items-center gap-2 pr-1">
         <span className="flex size-8 items-center justify-center rounded-lg bg-foreground text-background">
@@ -102,15 +94,20 @@ export function TopBar() {
         onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
         className="h-8 min-w-0 max-w-64 flex-1 truncate rounded-md border border-transparent bg-transparent px-2 text-sm font-medium outline-none hover:border-border focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30"
       />
-      <SaveIndicator />
+      </div>
 
-      <div className="ml-auto flex items-center gap-0.5">
+      <div className="order-3 flex w-full justify-center lg:absolute lg:left-1/2 lg:order-none lg:w-auto lg:-translate-x-1/2">
+        <RunToolbar />
+      </div>
+
+      <div className="order-2 ml-auto flex shrink-0 items-center gap-0.5 lg:order-none">
         <IconButton label="Undo" shortcut="⌘Z" onClick={undo} disabled={!canUndo}>
           <Undo2 />
         </IconButton>
         <IconButton label="Redo" shortcut="⌘⇧Z" onClick={redo} disabled={!canRedo}>
           <Redo2 />
         </IconButton>
+        <ProjectFiles ready={ready} running={!!session} />
         <Separator orientation="vertical" className="mx-1 h-6! self-center" />
         <span className="hidden lg:contents"><IconButton label="Keyboard shortcuts" shortcut="?" onClick={() => setShortcutsOpen(true)}>
           <Keyboard />

@@ -31,6 +31,7 @@ const FIELD_LABELS: Record<string, string> = {
   to: "To",
   step: "Step",
   args: "Arguments",
+  params: "Inputs (optional)",
   text: "Note",
 }
 
@@ -39,7 +40,28 @@ const FIELD_HINTS: Record<string, string> = {
   expr: 'A value or expression, e.g. total * 2 or "Hi " + name',
   initial: "Optional. Leave empty to start blank.",
   args: "Comma separated, e.g. name, 3",
+  params: "Names separated by commas, for example score, limit. Call the function with values in the same order.",
 }
+
+function hasValueSeparator(value: string): boolean {
+  let quote = ""
+  let depth = 0
+  for (const char of value) {
+    if (quote) {
+      if (char === quote) quote = ""
+    } else if (char === '"' || char === "'") {
+      quote = char
+    } else if (char === "[" || char === "(") {
+      depth++
+    } else if (char === "]" || char === ")") {
+      depth--
+    } else if (char === "," && depth === 0) {
+      return true
+    }
+  }
+  return false
+}
+
 
 function editableFields(block: Block): string[] {
   switch (block.kind) {
@@ -53,11 +75,14 @@ function editableFields(block: Block): string[] {
       return ["expr"]
     case "if":
     case "while":
+    case "doWhile":
       return ["cond"]
     case "for":
       return ["variable", "from", "to", "step"]
     case "call":
       return ["name", "args"]
+    case "function":
+      return ["name", "params"]
     case "return":
       return ["expr"]
     case "comment":
@@ -111,6 +136,7 @@ function BlockForm({ block, blocks }: { block: Block; blocks: Block[] }) {
     setDraft((d) => ({ ...d, [field]: value }))
   }
 
+
   function save() {
     if (dirty) update(block.id, draft as Partial<Block>)
     if (window.matchMedia("(max-width: 1023px)").matches) useEditorStore.setState({ leftOpen: false, rightOpen: false })
@@ -123,6 +149,7 @@ function BlockForm({ block, blocks }: { block: Block; blocks: Block[] }) {
   return (
     <form
       className="flex flex-col"
+      data-unsaved-block={dirty}
       onSubmit={(e) => {
         e.preventDefault()
         save()
@@ -146,6 +173,21 @@ function BlockForm({ block, blocks }: { block: Block; blocks: Block[] }) {
       </div>
 
       <div className="flex flex-col gap-5 p-4">
+        {block.kind === "function" && (
+          <p className="text-xs leading-relaxed text-muted-foreground">
+            Add steps inside this function with the + on the chart. These steps run when a Call block uses this name.
+          </p>
+        )}
+        {block.kind === "call" && (
+          <p className="text-xs leading-relaxed text-muted-foreground">
+            Add a Create function block on the main chart, then type its name here. Enter values for its inputs in order.
+          </p>
+        )}
+        {block.kind === "doWhile" && (
+          <p className="text-xs leading-relaxed text-muted-foreground">
+            Add steps above the condition on the chart. They run once before the condition is checked.
+          </p>
+        )}
         {fields.map((field, index) => {
           const id = `field-${block.id}-${field}`
           const hasError = issue?.field === field
@@ -170,7 +212,7 @@ function BlockForm({ block, blocks }: { block: Block; blocks: Block[] }) {
 
           return (
             <div key={field} className="flex flex-col gap-2">
-              <Label htmlFor={id}>{FIELD_LABELS[field]}</Label>
+              <Label htmlFor={id}>{field === "initial" && draft.isArray ? "Array values" : FIELD_LABELS[field]}</Label>
               {field === "varType" ? (
                 <Select value={String(draft.varType)} onValueChange={(v) => set("varType", v as VarType)}>
                   <SelectTrigger id={id} className="w-full">
@@ -198,6 +240,21 @@ function BlockForm({ block, blocks }: { block: Block; blocks: Block[] }) {
                   }}
                   rows={3}
                 />
+              ) : field === "initial" && draft.isArray ? (
+                <Input
+                  {...refProp}
+                  id={id}
+                  value={String(draft.initial ?? "").replace(/^\[([\s\S]*)\]$/, "$1")}
+                  onChange={(event) => {
+                    const value = event.target.value
+                    set(field, hasValueSeparator(value) ? `[${value}]` : value)
+                  }}
+                  placeholder={draft.varType === "string" ? '"apple", "banana"' : "10, 20, 30"}
+                  aria-invalid={hasError || undefined}
+                  aria-describedby={describedBy}
+                  autoComplete="off"
+                  className="font-mono text-[13px]"
+                />
               ) : EXPRESSION_FIELDS.has(field) ? (
                 <ExpressionInput
                   {...refProp}
@@ -223,14 +280,18 @@ function BlockForm({ block, blocks }: { block: Block; blocks: Block[] }) {
                 />
               )}
               {hasError ? (
-                <p id={errorId} className="flex gap-1.5 text-xs leading-relaxed font-medium" role="alert">
+                <p id={errorId} className="flex gap-1.5 text-xs leading-relaxed font-medium text-red-600 dark:text-red-400" role="alert">
                   <CircleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
                   {issue!.message}
                 </p>
               ) : (
-                FIELD_HINTS[field] && (
+                (FIELD_HINTS[field] || (field === "initial" && draft.isArray)) && (
                   <p id={hintId} className="text-xs leading-relaxed text-muted-foreground">
-                    {FIELD_HINTS[field]}
+                    {field === "initial" && draft.isArray
+                      ? 'Enter comma-separated values, for example 10, 20, 30. For text, use quotes: "apple", "banana". Enter the same number of values as the array size; one value fills every item.'
+                      : field === "cond" && block.kind === "doWhile"
+                        ? "After each run, repeat while this condition is true."
+                      : FIELD_HINTS[field]}
                   </p>
                 )
               )}
@@ -239,7 +300,7 @@ function BlockForm({ block, blocks }: { block: Block; blocks: Block[] }) {
         })}
 
         {issue && !fields.includes(issue.field) && (
-          <p className="flex gap-1.5 text-xs leading-relaxed font-medium" role="alert">
+          <p className="flex gap-1.5 text-xs leading-relaxed font-medium text-red-600 dark:text-red-400" role="alert">
             <CircleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
             {issue.message}
           </p>

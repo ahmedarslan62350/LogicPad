@@ -12,6 +12,8 @@ export function childBranches(block: Block): { key: BranchKey; list: Block[] }[]
         { key: "else", list: block.else },
       ]
     case "while":
+    case "doWhile":
+    case "function":
     case "for":
       return [{ key: "body", list: block.body }]
     default:

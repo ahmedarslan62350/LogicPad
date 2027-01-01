@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useRef, useState } from "react"
+import { createContext, useContext, useEffect, useRef, useState, type RefObject } from "react"
 import { Play, Square, StepForward, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { useEditorStore } from "@/lib/store/editor-store"
@@ -12,24 +12,47 @@ import type { Block } from "@/lib/flow/types"
 const delays = { "Step by Step": 0, Slow: 1000, Fast: 100 }
 type Mode = keyof typeof delays
 type Session = { iterator: ReturnType<typeof run>; next: Block; count: number }
+type RunState = {
+  ready: boolean
+  mode: Mode
+  setMode: (mode: Mode) => void
+  session: Session | null
+  status: string
+  isError: boolean
+  lines: string[]
+  output: RefObject<HTMLPreElement | null>
+  start: () => void
+  advance: (current: Session) => void
+  finish: (message: string, errorId?: string | null) => void
+}
+
+const RunContext = createContext<RunState | null>(null)
+
+export function useRunState() {
+  const state = useContext(RunContext)
+  if (!state) throw new Error("Run controls must be inside RunProvider.")
+  return state
+}
 
 function highlight(activeId: string | null) {
   useEditorStore.setState({ activeId })
 }
 
-export function RunControls() {
+export function RunProvider({ children }: { children: React.ReactNode }) {
   const blocks = useEditorStore(s => s.program.blocks)
   const ready = useEditorStore(s => s.hydrated)
   const [mode, setMode] = useState<Mode>("Fast")
   const [session, setSession] = useState<Session | null>(null)
   const [status, setStatus] = useState("")
+  const [isError, setIsError] = useState(false)
   const [lines, setLines] = useState<string[]>([])
   const output = useRef<HTMLPreElement>(null)
 
-  function finish(message: string) {
+  function finish(message: string, errorId: string | null = null) {
     setSession(null)
     setStatus(message)
-    highlight(null)
+    setIsError(errorId !== null)
+    useEditorStore.setState({ activeId: errorId, runErrorId: errorId })
   }
 
   useEffect(() => {
@@ -54,8 +77,7 @@ export function RunControls() {
         highlight(result.value.id)
       }
     } catch (error) {
-      finish(error instanceof Error ? error.message : "Execution failed.")
-      highlight(current.next.id)
+      finish(error instanceof Error ? error.message : "Execution failed.", current.next.id)
     }
   }
 
@@ -71,8 +93,7 @@ export function RunControls() {
     const issue = validateProgram(blocks).entries().next()
     if (!issue.done) {
       const [id, problem] = issue.value
-      setStatus(problem.message)
-      highlight(id)
+      finish(problem.message, id)
       return
     }
     const iterator = run(blocks, line => setLines(old => [...old.slice(-199), line.slice(0, 4096)]))
@@ -86,31 +107,41 @@ export function RunControls() {
     }
   }
 
+  return <RunContext.Provider value={{ ready, mode, setMode, session, status, isError, lines, output, start, advance, finish }}>{children}</RunContext.Provider>
+}
+
+export function RunToolbar() {
+  const { ready, mode, setMode, session, start, advance, finish } = useRunState()
   return (
-    <>
-      <div className="run-tools flex shrink-0 items-center justify-center gap-2 border-b bg-background px-2 py-2">
-        <Button size="sm" onClick={start} disabled={!ready || !!session}>
-          <Play /> Run
-        </Button>
-        <select aria-label="Run mode" className="h-7 rounded-md border bg-background px-1 text-xs"
-          value={mode} onChange={e => setMode(e.target.value as Mode)}>
-          {Object.keys(delays).map(label => <option key={label}>{label}</option>)}
-        </select>
-        {session && mode === "Step by Step" && (
-          <Button size="sm" variant="outline" onClick={() => advance(session)}><StepForward /> Next</Button>
-        )}
-        {session && <Button size="sm" variant="outline" aria-label="Stop" onClick={() => finish("Stopped")}><Square /></Button>}
-      </div>
-      {(status || session) && (
-        <section aria-label="Run console" className="order-last shrink-0 border-t bg-muted/40 px-4 py-2">
-          <div className="flex items-center gap-3 text-xs">
-            <strong>Console</strong>
-            <span role="status" className="max-h-14 overflow-auto break-words">{session ? "Next: " + summarize(session.next) : status}</span>
-            <Button className="ml-auto" variant="ghost" size="sm" aria-label="Close console" onClick={() => finish("")}><X /></Button>
-          </div>
-          <pre ref={output} className="max-h-[20dvh] overflow-auto whitespace-pre-wrap break-all text-sm">{lines.join("\n")}</pre>
-        </section>
+    <div className="run-tools flex items-center overflow-hidden rounded-md border bg-background" role="group" aria-label="Run controls">
+      <Button className="rounded-none" variant="ghost" size="sm" onClick={start} disabled={!ready || !!session}>
+        <Play /> Run
+      </Button>
+      <select aria-label="Run mode" className="h-8 max-w-32 border-l bg-background px-1.5 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        value={mode} onChange={e => setMode(e.target.value as Mode)}>
+        {Object.keys(delays).map(label => <option key={label}>{label}</option>)}
+      </select>
+      {session && mode === "Step by Step" && (
+        <Button className="rounded-none border-l" size="sm" variant="ghost" onClick={() => advance(session)}><StepForward /> Next</Button>
       )}
-    </>
+      {session && <Button className="rounded-none border-l" size="icon-sm" variant="ghost" aria-label="Stop" onClick={() => finish("Stopped")}><Square /></Button>}
+    </div>
+  )
+}
+
+export function RunConsole() {
+  const { status, session, isError, lines, output, finish } = useRunState()
+  if (!status && !session) return null
+  return (
+    <section aria-label="Run console" className={`order-last shrink-0 border-t px-4 py-2 ${isError ? "border-red-300 bg-red-50/80 dark:border-red-900 dark:bg-red-950/30" : "bg-muted/40"}`}>
+      <div className="flex items-center gap-3 text-xs">
+        <strong>Console</strong>
+        <span role={isError ? "alert" : "status"} className={`max-h-14 overflow-auto break-words ${isError ? "font-medium text-red-700 dark:text-red-400" : ""}`}>
+          {session ? "Next: " + summarize(session.next) : isError ? `Error: ${status}` : status}
+        </span>
+        <Button className="ml-auto" variant="ghost" size="sm" aria-label="Close console" onClick={() => finish("")}><X /></Button>
+      </div>
+      <pre ref={output} className="max-h-[20dvh] overflow-auto whitespace-pre-wrap break-all text-sm">{lines.join("\n")}</pre>
+    </section>
   )
 }

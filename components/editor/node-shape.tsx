@@ -29,6 +29,7 @@ function shapePath(kind: NodeKind): string {
         [I + 22, H - I],
       ])
     case "while":
+    case "doWhile":
     case "for":
       return poly([
         [I + 10, I],
@@ -80,7 +81,7 @@ export function NodeShape({ kind, state }: { kind: NodeKind; state: NodeVisualSt
     >
       <path
         d={shapePath(kind)}
-        className={running ? "fill-foreground stroke-foreground" : kind === "comment" ? "fill-muted stroke-foreground/40" : "fill-node stroke-foreground"}
+        className={error ? "fill-red-50 stroke-red-600 dark:fill-red-950 dark:stroke-red-400" : running ? "fill-foreground stroke-foreground" : kind === "comment" ? "fill-muted stroke-foreground/40" : "fill-node stroke-foreground"}
         strokeWidth={error ? 2.5 : 1}
         strokeDasharray={error ? "7 4" : undefined}
         strokeLinejoin="round"

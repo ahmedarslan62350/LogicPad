@@ -117,12 +117,20 @@ export function layoutProgram(blocks: Block[]): FlowLayout {
         left: Math.min(-NODE_W / 2, -d + t.left),
         right: Math.max(NODE_W / 2, d + e.right),
       }
-    } else if (block.kind === "while" || block.kind === "for") {
+    } else if (block.kind === "while" || block.kind === "for" || block.kind === "doWhile") {
       const b = measureSeq(block.body)
       result = {
         height: NODE_H + b.height + JOIN_DROP * 2,
         left: Math.min(b.left, -NODE_W / 2) - LOOP_PAD,
         right: Math.max(b.right, NODE_W / 2) + LOOP_PAD,
+      }
+    } else if (block.kind === "function") {
+      const b = measureSeq(block.body)
+      const side = NODE_W + GAP_X
+      result = {
+        height: NODE_H + b.height + JOIN_DROP,
+        left: -NODE_W / 2,
+        right: Math.max(NODE_W / 2, side + b.right),
       }
     } else {
       result = { height: NODE_H, left: -NODE_W / 2, right: NODE_W / 2 }
@@ -160,6 +168,23 @@ export function layoutProgram(blocks: Block[]): FlowLayout {
   }
 
   function placeBlock(block: Block, cx: number, top: number) {
+    if (block.kind === "doWhile") {
+      const m = measureBlock(block)
+      const bodyEnd = placeSeq(block.body, block.id, "body", cx, top, false)
+      const cy = bodyEnd + NODE_H / 2
+      const bottom = top + m.height
+      out.nodes.push({ id: block.id, kind: block.kind, x: cx - NODE_W / 2, y: bodyEnd, block })
+      out.edges.push({
+        id: `return:${block.id}`,
+        points: [[cx - NODE_W / 2, cy], [cx + m.left, cy], [cx + m.left, top], [cx, top]],
+        arrow: true,
+        variant: "loop",
+      })
+      out.edges.push({ id: `exit:${block.id}`, points: [[cx, bodyEnd + NODE_H], [cx, bottom]], arrow: false })
+      out.labels.push({ id: `again:${block.id}`, text: "Again", x: cx - NODE_W / 2 - 8, y: cy - 8, anchor: "end" })
+      out.labels.push({ id: `done:${block.id}`, text: "Done", x: cx + 10, y: bodyEnd + NODE_H + 13, anchor: "start" })
+      return
+    }
     out.nodes.push({ id: block.id, kind: block.kind, x: cx - NODE_W / 2, y: top, block })
     const cy = top + NODE_H / 2
     const bottom = top + measureBlock(block).height
@@ -214,6 +239,21 @@ export function layoutProgram(blocks: Block[]): FlowLayout {
         arrow: false,
       })
       out.joins.push({ id: `join:${block.id}`, x: cx, y: bottom })
+      return
+    }
+
+    if (block.kind === "function") {
+      const sideX = cx + NODE_W + GAP_X
+      const branchTop = top + NODE_H
+      out.edges.push({
+        id: `function-body:${block.id}`,
+        points: [[cx + NODE_W / 2, cy], [sideX, cy], [sideX, branchTop]],
+        arrow: false,
+      })
+      out.labels.push({ id: `function-call:${block.id}`, text: "On call", x: cx + NODE_W / 2 + 8, y: cy - 8, anchor: "start" })
+      const bodyEnd = placeSeq(block.body, block.id, "body", sideX, branchTop, false)
+      out.joins.push({ id: `function-end:${block.id}`, x: sideX, y: bodyEnd })
+      out.edges.push({ id: `function-next:${block.id}`, points: [[cx, top + NODE_H], [cx, bottom]], arrow: false })
       return
     }
 

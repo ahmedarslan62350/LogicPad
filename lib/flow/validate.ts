@@ -66,15 +66,17 @@ function checkTarget(src: string, scope: Set<string>): string | null {
   return checkExpression(trimmed, scope)
 }
 
-function validateList(blocks: Block[], parentScope: Set<string>, issues: ValidationMap) {
+type FunctionBlock = Extract<Block, { kind: "function" }>
+
+function validateList(blocks: Block[], parentScope: Set<string>, issues: ValidationMap, functions: Map<string, FunctionBlock>, globals: Set<string>, topLevel = false) {
   const scope = new Set(parentScope)
   for (const block of blocks) {
-    const issue = validateBlock(block, scope, issues)
+    const issue = validateBlock(block, scope, issues, functions, globals, topLevel)
     if (issue) issues.set(block.id, issue)
   }
 }
 
-function validateBlock(block: Block, scope: Set<string>, issues: ValidationMap): FieldIssue | null {
+function validateBlock(block: Block, scope: Set<string>, issues: ValidationMap, functions: Map<string, FunctionBlock>, globals: Set<string>, topLevel: boolean): FieldIssue | null {
   switch (block.kind) {
     case "declare": {
       const nameError = checkName(block.name)
@@ -88,6 +90,13 @@ function validateBlock(block: Block, scope: Set<string>, issues: ValidationMap):
       }
       const initialError = checkExpression(block.initial, scope, { optional: true })
       if (initialError) return { field: "initial", message: initialError }
+      if (block.isArray && block.initial.trim() && /^\d+$/.test(block.size.trim())) {
+        const initial = parseExpression(block.initial)
+        const size = Number(block.size.trim())
+        if (initial.type === "array" && initial.items.length !== size) {
+          return { field: "initial", message: `Enter ${size} comma-separated values to match the array size, or enter one value to fill every item.` }
+        }
+      }
       scope.add(block.name.trim())
       return null
     }
@@ -107,20 +116,25 @@ function validateBlock(block: Block, scope: Set<string>, issues: ValidationMap):
     }
     case "if": {
       const condError = checkExpression(block.cond, scope)
-      validateList(block.then, scope, issues)
-      validateList(block.else, scope, issues)
+      validateList(block.then, scope, issues, functions, globals)
+      validateList(block.else, scope, issues, functions, globals)
       return condError ? { field: "cond", message: condError } : null
     }
     case "while": {
       const condError = checkExpression(block.cond, scope)
-      validateList(block.body, scope, issues)
+      validateList(block.body, scope, issues, functions, globals)
+      return condError ? { field: "cond", message: condError } : null
+    }
+    case "doWhile": {
+      const condError = checkExpression(block.cond, scope)
+      validateList(block.body, scope, issues, functions, globals)
       return condError ? { field: "cond", message: condError } : null
     }
     case "for": {
       const nameError = checkName(block.variable, "The counter name")
       const bodyScope = new Set(scope)
       if (!nameError) bodyScope.add(block.variable.trim())
-      validateList(block.body, bodyScope, issues)
+      validateList(block.body, bodyScope, issues, functions, globals)
       if (nameError) return { field: "variable", message: nameError }
       for (const field of ["from", "to", "step"] as const) {
         const error = checkExpression(block[field], scope)
@@ -130,11 +144,36 @@ function validateBlock(block: Block, scope: Set<string>, issues: ValidationMap):
     }
     case "call": {
       const nameError = checkName(block.name, "The function name")
-      if (nameError && !BUILTINS.has(block.name.trim())) return { field: "name", message: nameError }
-      if (block.args.trim()) {
-        const error = checkExpression(`${block.name.trim()}(${block.args})`, scope)
-        if (error) return { field: "args", message: error }
+      if (nameError) return { field: "name", message: nameError }
+      const name = block.name.trim()
+      if (!BUILTINS.has(name) && !functions.has(name)) {
+        return { field: "name", message: `Add a Create function block named ${name}, or choose a built-in function.` }
       }
+      const error = checkExpression(`[${block.args}]`, scope)
+      if (error) return { field: "args", message: error }
+      const args = parseExpression(`[${block.args}]`)
+      const expected = functions.get(name)?.params.split(",").map(p => p.trim()).filter(Boolean).length
+      if (expected !== undefined && args.type === "array" && args.items.length !== expected) {
+        return { field: "args", message: `${name} needs ${expected} ${expected === 1 ? "input" : "inputs"}; you entered ${args.items.length}.` }
+      }
+      return null
+    }
+    case "function": {
+      if (!topLevel) return { field: "name", message: "Create functions on the main chart, outside loops and other blocks." }
+      const nameError = checkName(block.name, "The function name")
+      if (nameError) return { field: "name", message: nameError }
+      const name = block.name.trim()
+      if (BUILTINS.has(name)) return { field: "name", message: `${name} is already a built-in function. Pick another name.` }
+      if (functions.get(name) !== block) return { field: "name", message: `A function named ${name} already exists. Pick another name.` }
+      const params = block.params.trim() ? block.params.split(",").map(p => p.trim()) : []
+      const seen = new Set<string>()
+      for (const param of params) {
+        const paramError = checkName(param, "An input name")
+        if (paramError) return { field: "params", message: paramError }
+        if (seen.has(param)) return { field: "params", message: `${param} is listed twice. Use each input name once.` }
+        seen.add(param)
+      }
+      validateList(block.body, new Set([...globals, ...params]), issues, functions, globals)
       return null
     }
     case "return": {
@@ -148,7 +187,10 @@ function validateBlock(block: Block, scope: Set<string>, issues: ValidationMap):
 
 export function validateProgram(blocks: Block[]): ValidationMap {
   const issues: ValidationMap = new Map()
-  validateList(blocks, new Set(), issues)
+  const functions = new Map<string, FunctionBlock>()
+  for (const block of blocks) if (block.kind === "function" && !functions.has(block.name.trim())) functions.set(block.name.trim(), block)
+  const globals = new Set(blocks.filter((b): b is Extract<Block, { kind: "declare" }> => b.kind === "declare").map(b => b.name.trim()))
+  validateList(blocks, new Set(), issues, functions, globals, true)
   return issues
 }
 
@@ -164,10 +206,13 @@ export function variablesInScope(blocks: Block[], targetId: string | null): stri
       }
       if (block.kind === "if") {
         if (walk(block.then, local) || walk(block.else, local)) return true
-      } else if (block.kind === "while") {
+      } else if (block.kind === "while" || block.kind === "doWhile") {
         if (walk(block.body, local)) return true
       } else if (block.kind === "for") {
         if (walk(block.body, [...local, block.variable.trim()])) return true
+      } else if (block.kind === "function") {
+        const params = block.params.split(",").map(p => p.trim()).filter(Boolean)
+        if (walk(block.body, [...local, ...params])) return true
       }
       if (block.kind === "declare" && block.name.trim()) local.push(block.name.trim())
     }

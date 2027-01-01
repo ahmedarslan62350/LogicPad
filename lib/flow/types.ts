@@ -45,6 +45,19 @@ export interface WhileBlock extends BaseBlock {
   body: Block[]
 }
 
+export interface DoWhileBlock extends BaseBlock {
+  kind: "doWhile"
+  cond: string
+  body: Block[]
+}
+
+export interface FunctionBlock extends BaseBlock {
+  kind: "function"
+  name: string
+  params: string
+  body: Block[]
+}
+
 export interface ForBlock extends BaseBlock {
   kind: "for"
   variable: string
@@ -77,6 +90,8 @@ export type Block =
   | OutputBlock
   | IfBlock
   | WhileBlock
+  | DoWhileBlock
+  | FunctionBlock
   | ForBlock
   | CallBlock
   | ReturnBlock

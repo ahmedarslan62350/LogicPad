@@ -4,6 +4,7 @@ import type { Block, VarType } from "./types"
 type Scalar = number | boolean | string
 type Value = Scalar | Scalar[]
 type Scope = Map<string, { type: VarType; value: Value }>
+type FunctionBlock = Extract<Block, { kind: "function" }>
 
 function fail(message: string): never {
   throw new Error(message)
@@ -98,10 +99,23 @@ function input(type: VarType, prompt: string): Scalar {
 
 // Yield before each instruction so advancing executes exactly one block.
 // Child scopes share existing cells but keep new declarations local.
-export function* run(blocks: Block[], print: (line: string) => void, scope: Scope = new Map()): Generator<Block, boolean> {
+export function* run(
+  blocks: Block[],
+  print: (line: string) => void,
+  scope: Scope = new Map(),
+  functions: Map<string, FunctionBlock> = new Map(blocks.filter((b): b is FunctionBlock => b.kind === "function").map(b => [b.name.trim(), b])),
+  depth = 0,
+): Generator<Block, boolean> {
   const read = (src: string) => evaluate(parseExpression(src), scope)
   for (const b of blocks) {
-    if (b.kind === "comment") continue
+    if (b.kind === "comment" || b.kind === "function") continue
+    if (b.kind === "doWhile") {
+      do {
+        if (yield* run(b.body, print, new Map(scope), functions, depth)) return true
+        yield b
+      } while (read(b.cond))
+      continue
+    }
     yield b
     switch (b.kind) {
       case "declare": {
@@ -134,16 +148,34 @@ export function* run(blocks: Block[], print: (line: string) => void, scope: Scop
         break
       }
       case "output": print(show(read(b.expr))); break
-      case "call": read(b.name.trim() + "(" + b.args + ")"); break
+      case "call": {
+        const definition = functions.get(b.name.trim())
+        if (!definition) {
+          read(b.name.trim() + "(" + b.args + ")")
+          break
+        }
+        if (depth >= 50) fail("Function calls are nested too deeply. Check for a function calling itself forever.")
+        const values = read(`[${b.args}]`) as Scalar[]
+        const params = definition.params.trim() ? definition.params.split(",").map(p => p.trim()) : []
+        if (values.length !== params.length) fail(`${definition.name} needs ${params.length} inputs.`)
+        const local = new Map(scope)
+        params.forEach((name, i) => {
+          const value = values[i]
+          const type: VarType = typeof value === "number" ? (Number.isInteger(value) ? "integer" : "real") : typeof value === "boolean" ? "boolean" : "string"
+          local.set(name, { type, value })
+        })
+        yield* run(definition.body, print, local, functions, depth + 1)
+        break
+      }
       case "return":
         if (b.expr.trim()) print(show(read(b.expr)))
         return true
       case "if":
-        if (yield* run(read(b.cond) ? b.then : b.else, print, new Map(scope))) return true
+        if (yield* run(read(b.cond) ? b.then : b.else, print, new Map(scope), functions, depth)) return true
         break
       case "while":
         while (read(b.cond)) {
-          if (yield* run(b.body, print, new Map(scope))) return true
+          if (yield* run(b.body, print, new Map(scope), functions, depth)) return true
           yield b
         }
         break
@@ -153,7 +185,7 @@ export function* run(blocks: Block[], print: (line: string) => void, scope: Scop
         for (let i = start; step > 0 ? i <= end : i >= end; i += step) {
           const local = new Map(scope)
           local.set(b.variable.trim(), { type: "real", value: i })
-          if (yield* run(b.body, print, local)) return true
+          if (yield* run(b.body, print, local, functions, depth)) return true
           yield b
         }
       }

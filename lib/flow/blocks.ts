@@ -60,6 +60,14 @@ export const BLOCK_DEFINITIONS: BlockDefinition[] = [
     create: () => ({ id: newId(), kind: "while", cond: "count < 10", body: [] }),
   },
   {
+    kind: "doWhile",
+    name: "Do / While loop",
+    tag: "DO WHILE",
+    description: "Run the steps once, then repeat while the condition is true.",
+    keywords: ["loop", "repeat", "condition", "do while"],
+    create: () => ({ id: newId(), kind: "doWhile", cond: "false", body: [] }),
+  },
+  {
     kind: "for",
     name: "For loop",
     tag: "FOR",
@@ -76,10 +84,18 @@ export const BLOCK_DEFINITIONS: BlockDefinition[] = [
     create: () => ({ id: newId(), kind: "call", name: "greet", args: "" }),
   },
   {
+    kind: "function",
+    name: "Create function",
+    tag: "FUNCTION",
+    description: "Name reusable steps. They run only when a Call block uses the name.",
+    keywords: ["function", "define", "create", "reusable"],
+    create: () => ({ id: newId(), kind: "function", name: "greet", params: "", body: [{ id: newId(), kind: "output", expr: '"Hello!"' }] }),
+  },
+  {
     kind: "return",
     name: "Return",
     tag: "RETURN",
-    description: "Finish and hand back a value.",
+    description: "Stop these steps and optionally show a value.",
     keywords: ["exit", "stop", "result", "end"],
     create: () => ({ id: newId(), kind: "return", expr: "" }),
   },
@@ -120,12 +136,16 @@ export function summarize(block: Block): string {
       return `${block.cond} ?`
     case "while":
       return `while ${block.cond}`
+    case "doWhile":
+      return `do … while ${block.cond}`
     case "for": {
       const step = block.step.trim() && block.step.trim() !== "1" ? ` step ${block.step}` : ""
       return `${block.variable} = ${block.from} to ${block.to}${step}`
     }
     case "call":
       return `${block.name}(${block.args})`
+    case "function":
+      return `function ${block.name}(${block.params})`
     case "return":
       return block.expr.trim() ? `return ${block.expr}` : "return"
     case "comment":

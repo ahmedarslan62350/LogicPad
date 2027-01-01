@@ -31,6 +31,7 @@ function FlowNodeComponent({ id, data }: NodeProps<FlowNodeType>) {
   const { kind, block, error } = data
   const selected = useEditorStore((s) => s.selectedId === id)
   const active = useEditorStore((s) => s.activeId === id)
+  const runError = useEditorStore((s) => s.runErrorId === id)
   const select = useEditorStore((s) => s.select)
   const requestEdit = useEditorStore((s) => s.requestEdit)
   const requestDelete = useEditorStore((s) => s.requestDelete)
@@ -40,7 +41,7 @@ function FlowNodeComponent({ id, data }: NodeProps<FlowNodeType>) {
   const isTerminal = kind === "start" || kind === "end"
   const label = isTerminal ? (kind === "start" ? "Start" : "End") : summarize(block!)
   const inset = contentInset(kind)
-  const state = error ? "error" : "idle"
+  const state = error || runError ? "error" : "idle"
 
   const body = (
     <div
@@ -72,7 +73,8 @@ function FlowNodeComponent({ id, data }: NodeProps<FlowNodeType>) {
         "nodrag nopan relative flex cursor-pointer items-center gap-3 rounded-lg text-foreground outline-none",
         "focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring",
         selected && "outline-2 outline-offset-4 outline-foreground",
-        active && "ring-4 ring-emerald-500 ring-offset-2 ring-offset-background",
+        active && !runError && "ring-4 ring-emerald-500 ring-offset-2 ring-offset-background",
+        runError && "ring-4 ring-red-500 ring-offset-2 ring-offset-background",
         isTerminal && "cursor-default justify-center",
       )}
       style={{ width: NODE_W, height: NODE_H, paddingLeft: inset, paddingRight: inset }}
@@ -86,8 +88,8 @@ function FlowNodeComponent({ id, data }: NodeProps<FlowNodeType>) {
       ) : (
         <>
           <span className="relative flex size-4 shrink-0 items-center justify-center">
-            {error ? (
-              <TriangleAlert className="size-4" aria-hidden="true" />
+            {error || runError ? (
+              <TriangleAlert className="size-4 text-red-600 dark:text-red-400" aria-hidden="true" />
             ) : (
               <BlockIcon kind={kind} className={cn("size-4", kind === "comment" && "text-muted-foreground")} />
             )}
@@ -96,10 +98,10 @@ function FlowNodeComponent({ id, data }: NodeProps<FlowNodeType>) {
             <span
               className={cn(
                 "text-[11px] font-semibold uppercase leading-4 tracking-wider",
-                error ? "text-foreground" : "text-muted-foreground",
+                error || runError ? "text-red-600 dark:text-red-400" : "text-muted-foreground",
               )}
             >
-              {error ? "Needs a fix" : NODE_TAGS[kind]}
+              {error || runError ? "Needs a fix" : NODE_TAGS[kind]}
             </span>
             <span
               className={cn(

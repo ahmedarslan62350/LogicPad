@@ -24,8 +24,10 @@ export const BLOCK_ICONS: Record<NodeKind, LucideIcon> = {
   output: MessageSquare,
   if: Split,
   while: Repeat,
+  doWhile: Repeat,
   for: Repeat1,
   call: SquareFunction,
+  function: SquareFunction,
   return: CornerDownLeft,
   comment: StickyNote,
 }

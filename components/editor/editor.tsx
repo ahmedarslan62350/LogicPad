@@ -8,7 +8,7 @@ import { BlockPalette } from "./block-palette"
 import { DeleteDialog, ShortcutsDialog } from "./editor-dialogs"
 import { FlowCanvas } from "./flow-canvas"
 import { PropertiesPanel } from "./properties-panel"
-import { RunControls } from "./run-controls"
+import { RunConsole, RunProvider } from "./run-controls"
 import { TopBar } from "./top-bar"
 
 function isTyping(target: EventTarget | null) {
@@ -157,9 +157,9 @@ export function Editor() {
   const rightWidth = useEditorStore((s) => s.rightWidth)
 
   return (
+    <RunProvider>
     <div className="flex h-dvh flex-col overflow-hidden bg-background">
       <TopBar />
-      <RunControls />
       <div className="flex min-h-0 flex-1">
         {!compact && <aside
           aria-label="Blocks"
@@ -195,6 +195,8 @@ export function Editor() {
       )}
       <DeleteDialog />
       <ShortcutsDialog />
+      <RunConsole />
     </div>
+    </RunProvider>
   )
 }

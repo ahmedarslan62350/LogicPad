@@ -52,6 +52,7 @@ interface EditorState {
   program: Program
   hydrated: boolean
   activeId: string | null
+  runErrorId: string | null
   selectedId: string | null
   past: Block[][]
   future: Block[][]
@@ -112,6 +113,7 @@ export const useEditorStore = create<EditorState>((set, get) => {
     program: sampleProgram(),
     hydrated: false,
     activeId: null,
+    runErrorId: null,
     selectedId: null,
     past: [],
     future: [],
@@ -154,7 +156,11 @@ export const useEditorStore = create<EditorState>((set, get) => {
 
     insert: (location, kind) => {
       const block = createBlock(kind)
-      commit(insertBlocks(get().program.blocks, location, [block]), { selectedId: block.id, rightOpen: true })
+      const blocks = get().program.blocks
+      const target = kind === "function" && location.parentId !== null
+        ? { parentId: null, branch: "blocks" as const, index: blocks.length }
+        : location
+      commit(insertBlocks(blocks, target, [block]), { selectedId: block.id, rightOpen: true })
     },
 
     insertAfterSelection: (kind) => {
@@ -233,7 +239,10 @@ export const useEditorStore = create<EditorState>((set, get) => {
         index: program.blocks.length,
       }
       const copy = cloneWithNewIds(clipboard)
-      commit(insertBlocks(program.blocks, location, [copy]), { selectedId: copy.id })
+      const target = copy.kind === "function" && location.parentId !== null
+        ? { parentId: null, branch: "blocks" as const, index: program.blocks.length }
+        : location
+      commit(insertBlocks(program.blocks, target, [copy]), { selectedId: copy.id })
     },
 
     duplicate: (id) => {
@@ -241,7 +250,10 @@ export const useEditorStore = create<EditorState>((set, get) => {
       const found = findBlock(program.blocks, id)
       if (!found) return
       const copy = cloneWithNewIds(found.block)
-      commit(insertBlocks(program.blocks, { ...found.location, index: found.location.index + 1 }, [copy]), {
+      const location = copy.kind === "function" && found.location.parentId !== null
+        ? { parentId: null, branch: "blocks" as const, index: program.blocks.length }
+        : { ...found.location, index: found.location.index + 1 }
+      commit(insertBlocks(program.blocks, location, [copy]), {
         selectedId: copy.id,
       })
     },
