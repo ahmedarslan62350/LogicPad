@@ -130,7 +130,7 @@ function Canvas({ compact }: { compact: boolean }) {
         onPaneClick={() => select(null)}
         // A node handler keeps React Flow from disabling pointer events on non-selectable nodes.
         onNodeClick={() => {}}
-        attributionPosition="bottom-right"
+        proOptions={{ hideAttribution: true }}
         aria-label="Flowchart canvas"
       >
         <Background variant={BackgroundVariant.Dots} gap={20} size={1.2} color="var(--canvas-dot)" />

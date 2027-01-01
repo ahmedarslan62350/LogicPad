@@ -13,14 +13,9 @@ export const metadata: Metadata = {
   title: 'LogicPad — Build programs as flowcharts',
   description:
     'LogicPad lets beginners create programs as flowcharts, run them step by step, and see the equivalent real code.',
-  generator: 'v0.app',
   icons: {
-    icon: [
-      { url: '/icon-light-32x32.png', media: '(prefers-color-scheme: light)' },
-      { url: '/icon-dark-32x32.png', media: '(prefers-color-scheme: dark)' },
-      { url: '/icon.svg', type: 'image/svg+xml' },
-    ],
-    apple: '/apple-icon.png',
+    icon: { url: '/logicpad-icon.png', type: 'image/png', sizes: '32x32' },
+    apple: { url: '/logicpad-touch-icon.png', sizes: '180x180' },
   },
 }
 

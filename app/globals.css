@@ -155,13 +155,6 @@
   transition: transform 280ms cubic-bezier(0.2, 0.8, 0.2, 1), opacity 160ms ease;
 }
 
-.react-flow__attribution {
-  background: transparent;
-}
-.react-flow__attribution a {
-  color: var(--muted-foreground);
-}
-
 @media (prefers-reduced-motion: reduce) {
   .flow-animated .react-flow__node,
   .flow-animated .flow-edge-path,
