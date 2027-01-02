@@ -79,9 +79,9 @@ export const BLOCK_DEFINITIONS: BlockDefinition[] = [
     kind: "call",
     name: "Function call",
     tag: "CALL",
-    description: "Run a named function.",
+    description: "Run a function and optionally save its result.",
     keywords: ["function", "procedure", "invoke", "run"],
-    create: () => ({ id: newId(), kind: "call", name: "greet", args: "" }),
+    create: () => ({ id: newId(), kind: "call", name: "greet", args: "", resultTarget: "" }),
   },
   {
     kind: "function",
@@ -95,7 +95,7 @@ export const BLOCK_DEFINITIONS: BlockDefinition[] = [
     kind: "return",
     name: "Return",
     tag: "RETURN",
-    description: "Stop these steps and optionally show a value.",
+    description: "Finish a function and send a value back to its Call block.",
     keywords: ["exit", "stop", "result", "end"],
     create: () => ({ id: newId(), kind: "return", expr: "" }),
   },
@@ -144,7 +144,7 @@ export function summarize(block: Block): string {
       return `${block.variable} = ${block.from} to ${block.to}${step}`
     }
     case "call":
-      return `${block.name}(${block.args})`
+      return `${block.resultTarget?.trim() ? block.resultTarget + " ← " : ""}${block.name}(${block.args})`
     case "function":
       return `function ${block.name}(${block.params})`
     case "return":

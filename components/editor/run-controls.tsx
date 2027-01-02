@@ -21,6 +21,7 @@ type Session = {
   input?: InputRequest
   inputInDialog?: boolean
 }
+type StepRecord = { number: number; block: string; changes: string[]; decision?: string; error?: string }
 type RunState = {
   ready: boolean
   mode: Mode
@@ -30,6 +31,7 @@ type RunState = {
   isError: boolean
   lines: string[]
   variables: DebugVariable[]
+  history: StepRecord[]
   output: RefObject<HTMLPreElement | null>
   start: () => void
   advance: (current: Session, value?: string) => void
@@ -57,6 +59,10 @@ export function RunProvider({ children }: { children: React.ReactNode }) {
   const [isError, setIsError] = useState(false)
   const [lines, setLines] = useState<string[]>([])
   const [variables, setVariables] = useState<DebugVariable[]>([])
+  const [history, setHistory] = useState<StepRecord[]>([])
+  const variablesRef = useRef<DebugVariable[]>([])
+  const lastSnapshotRef = useRef<Map<string, string>>(new Map())
+  const decisionRef = useRef("")
   const output = useRef<HTMLPreElement>(null)
 
   function finish(message: string, errorId: string | null = null) {
@@ -70,6 +76,10 @@ export function RunProvider({ children }: { children: React.ReactNode }) {
     finish("")
     setLines([])
     setVariables([])
+    setHistory([])
+    variablesRef.current = []
+    lastSnapshotRef.current = new Map()
+    decisionRef.current = ""
     return () => highlight(null)
   }, [blocks])
 
@@ -78,6 +88,17 @@ export function RunProvider({ children }: { children: React.ReactNode }) {
     try {
       if (current.count >= 10000) throw new Error("Stopped at 10,000 steps. Check your loops.")
       const result = current.iterator.next(value)
+      if (result.done || result.value.kind !== "inputRequest") {
+        const snapshot = variablesRef.current
+        const previous = lastSnapshotRef.current
+        const now = new Map(snapshot.map(v => [v.name, v.value]))
+        const changes = snapshot.filter(v => previous.get(v.name) !== v.value).map(v => `${v.name}: ${previous.has(v.name) ? previous.get(v.name) + " → " : ""}${v.value}`)
+        for (const name of previous.keys()) if (!now.has(name)) changes.push(`${name} left scope`)
+        lastSnapshotRef.current = now
+        const entry: StepRecord = { number: current.count + 1, block: summarize(current.next), changes, decision: decisionRef.current || undefined }
+        setHistory(old => [...old.slice(-499), entry])
+        decisionRef.current = ""
+      }
       if (result.done) {
         finish("Finished")
       } else if (result.value.kind === "inputRequest") {
@@ -88,7 +109,9 @@ export function RunProvider({ children }: { children: React.ReactNode }) {
         highlight(result.value.id)
       }
     } catch (error) {
-      finish(error instanceof Error ? error.message : "Execution failed.", current.next.id)
+      const message = error instanceof Error ? error.message : "Execution failed."
+      setHistory(old => [...old.slice(-499), { number: current.count + 1, block: summarize(current.next), changes: [], error: message }])
+      finish(message, current.next.id)
     }
   }
 
@@ -101,6 +124,10 @@ export function RunProvider({ children }: { children: React.ReactNode }) {
   function start() {
     setLines([])
     setVariables([])
+    setHistory([])
+    variablesRef.current = []
+    lastSnapshotRef.current = new Map()
+    decisionRef.current = ""
     finish("")
     const issue = validateProgram(blocks).entries().next()
     if (!issue.done) {
@@ -112,7 +139,8 @@ export function RunProvider({ children }: { children: React.ReactNode }) {
       setLines(old => [...old.slice(-199), line.slice(0, 4096)])
     }
     const iterator = run(blocks, print, {
-      inspect: setVariables,
+      inspect: (values) => { variablesRef.current = values; setVariables(values) },
+      onDecision: (decision) => { decisionRef.current = decision },
       onInput: (value) => {
         if (useEditorSettings.getState().echoInput) print("> " + value)
       },
@@ -127,7 +155,7 @@ export function RunProvider({ children }: { children: React.ReactNode }) {
     }
   }
 
-  return <RunContext.Provider value={{ ready, mode, setMode, session, status, isError, lines, variables, output, start, advance, finish }}>{children}</RunContext.Provider>
+  return <RunContext.Provider value={{ ready, mode, setMode, session, status, isError, lines, variables, history, output, start, advance, finish }}>{children}</RunContext.Provider>
 }
 
 export function RunToolbar({ compact }: { compact: boolean }) {
@@ -156,11 +184,12 @@ export function RunToolbar({ compact }: { compact: boolean }) {
 }
 
 export function RunConsole() {
-  const { status, session, isError, lines, variables, output, advance, finish } = useRunState()
+  const { status, session, isError, lines, variables, history, output, advance, finish } = useRunState()
   const showVariables = useEditorSettings((s) => s.showVariables)
   const [collapsed, setCollapsed] = useState(false)
-  const [view, setView] = useState<"output" | "variables">("output")
+  const [view, setView] = useState<"output" | "variables" | "history">("output")
   const viewingVariables = showVariables && view === "variables"
+  const viewingHistory = view === "history"
   const input = session?.input
   const form = session && input ? <RunInputForm request={input} submit={(value) => advance(session, value)} /> : null
   useEffect(() => {
@@ -181,15 +210,14 @@ export function RunConsole() {
         <Button className="size-11 lg:size-8" variant="ghost" size="icon" aria-label="Close console" onClick={() => { setCollapsed(false); setView("output"); finish("") }}><X /></Button>
       </div>
       <div className={`console-details min-w-0 lg:flex lg:items-start lg:gap-3 ${collapsed ? "hidden" : "block"}`} data-waiting={!!input && !session?.inputInDialog}>
-        {showVariables && (
-          <div className="flex items-center gap-1 lg:hidden" role="group" aria-label="Console view">
-            <Button className="h-11" variant={viewingVariables ? "ghost" : "secondary"} size="sm" aria-pressed={!viewingVariables} onClick={() => setView("output")}>Output</Button>
-            <Button className="h-11" variant={viewingVariables ? "secondary" : "ghost"} size="sm" aria-pressed={viewingVariables} onClick={() => setView("variables")}>Variables</Button>
+        <div className="flex items-center gap-1" role="group" aria-label="Console view">
+            <Button className="h-11" variant={view === "output" ? "secondary" : "ghost"} size="sm" aria-pressed={view === "output"} onClick={() => setView("output")}>Output</Button>
+            {showVariables && <Button className="h-11" variant={viewingVariables ? "secondary" : "ghost"} size="sm" aria-pressed={viewingVariables} onClick={() => setView("variables")}>Variables</Button>}
+            <Button className="h-11" variant={viewingHistory ? "secondary" : "ghost"} size="sm" aria-pressed={viewingHistory} onClick={() => setView("history")}>Step History</Button>
           </div>
-        )}
-        <pre ref={output} className={`max-h-[16dvh] min-w-0 flex-1 overflow-auto whitespace-pre-wrap wrap-anywhere text-sm lg:block ${viewingVariables ? "hidden" : "block"}`}>{lines.join("\n")}</pre>
-        {showVariables && (
-          <section aria-label="Debug variables" className={`max-h-[16dvh] min-w-0 overflow-auto lg:block lg:w-2/5 lg:max-w-80 lg:border-l lg:pl-3 ${viewingVariables ? "block" : "hidden"}`}>
+        <pre ref={output} className={`max-h-[16dvh] min-w-0 flex-1 overflow-auto whitespace-pre-wrap wrap-anywhere text-sm ${viewingVariables || viewingHistory ? "hidden" : "block"}`}>{lines.join("\n")}</pre>
+        {showVariables && viewingVariables && (
+          <section aria-label="Debug variables" className="max-h-[16dvh] min-w-0 flex-1 overflow-auto">
             <h2 className="sr-only text-xs font-semibold lg:not-sr-only">Debug variables</h2>
             {variables.length ? (
               <dl className="mt-1 grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-x-2 gap-y-1 break-all font-mono text-xs">
@@ -203,6 +231,14 @@ export function RunConsole() {
             ) : <p className="mt-1 text-xs text-muted-foreground">No variables in scope.</p>}
           </section>
         )}
+        {viewingHistory && <ol aria-label="Step History" className="max-h-[25dvh] min-w-0 flex-1 space-y-1 overflow-auto text-xs">
+          {history.length ? history.map((step, index) => <li key={`${step.number}-${index}`} className="rounded border bg-background px-2 py-1">
+            <span className="font-semibold">{step.number}. {step.block}</span>
+            {step.decision && <span className="ml-2 text-muted-foreground">{step.decision}</span>}
+            {step.error && <div className="text-red-700 dark:text-red-400">Error: {step.error}</div>}
+            {step.changes.map(change => <div key={change} className="font-mono text-muted-foreground">{change}</div>)}
+          </li>) : <li className="text-muted-foreground">Run a program to see its steps.</li>}
+        </ol>}
       </div>
       {form && (session?.inputInDialog ? (
         <Dialog open onOpenChange={(open) => { if (!open) finish("Stopped") }}>

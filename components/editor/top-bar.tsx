@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { Ellipsis, Plus, Keyboard, Moon, PanelLeft, PanelRight, Redo2, Sun, Undo2, Workflow } from "lucide-react"
+import { Ellipsis, FolderOpen, Plus, Keyboard, Moon, PanelLeft, PanelRight, Redo2, Sun, Undo2, Workflow } from "lucide-react"
 import { useTheme } from "next-themes"
 import { Button } from "@/components/ui/button"
 import { Separator } from "@/components/ui/separator"
@@ -11,6 +11,7 @@ import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@/compone
 import { useEditorStore } from "@/lib/store/editor-store"
 import { EditorSettings, useEditorSettings } from "./editor-settings"
 import { ProjectFiles } from "./project-files"
+import { MyProjects } from "./my-projects"
 import { RunToolbar, useRunState } from "./run-controls"
 
 function IconButton({
@@ -70,6 +71,7 @@ export function TopBar({ compact }: { compact: boolean }) {
   const { session } = useRunState()
   const { resolvedTheme, setTheme } = useTheme()
   const [mounted, setMounted] = useState(false)
+  const [projectsOpen, setProjectsOpen] = useState(false)
   useEffect(() => setMounted(true), [])
   const dark = mounted && resolvedTheme === "dark"
 
@@ -111,6 +113,7 @@ export function TopBar({ compact }: { compact: boolean }) {
         <IconButton label="Redo" shortcut="⌘⇧Z" onClick={redo} disabled={!canRedo}>
           <Redo2 />
         </IconButton>
+        <span className="hidden lg:contents"><MyProjects /></span>
         {showProjectFiles && <div className="hidden lg:flex"><ProjectFiles ready={ready} running={!!session} /></div>}
         <Separator orientation="vertical" className="mx-1 hidden h-6! self-center lg:block" />
         <EditorSettings />
@@ -120,12 +123,14 @@ export function TopBar({ compact }: { compact: boolean }) {
           </PopoverTrigger>
           <PopoverContent align="end" className="w-56 gap-1">
             <PopoverTitle className="px-2 py-1.5">Project actions</PopoverTitle>
+            <Button className="h-11 justify-start" variant="ghost" disabled={!!session} onClick={() => setProjectsOpen(true)}><FolderOpen /> My Projects</Button>
             {showProjectFiles && <ProjectFiles ready={ready} running={!!session} labeled />}
             <Button className="h-11 justify-start" variant="ghost" onClick={() => setTheme(dark ? "light" : "dark")}>
               {dark ? <Sun /> : <Moon />} {dark ? "Light theme" : "Dark theme"}
             </Button>
           </PopoverContent>
         </Popover>
+        <MyProjects open={projectsOpen} onOpenChange={setProjectsOpen} hideTrigger />
         <span className="hidden lg:contents"><IconButton label="Keyboard shortcuts" shortcut="?" onClick={() => setShortcutsOpen(true)}>
           <Keyboard />
         </IconButton></span>

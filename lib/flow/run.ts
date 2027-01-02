@@ -10,8 +10,10 @@ export type DebugVariable = { name: string; value: string }
 type RunOptions = {
   inspect?: (variables: DebugVariable[]) => void
   onInput?: (value: string) => void
+  onDecision?: (decision: string) => void
 }
-type RunIterator = Generator<Block | InputRequest, boolean, string | undefined>
+type ReturnValue = { returned: boolean; value?: Value }
+type RunIterator = Generator<Block | InputRequest, ReturnValue, string | undefined>
 
 function inspectScope(scope: Scope, inspect: RunOptions["inspect"]) {
   if (!inspect) return
@@ -140,10 +142,14 @@ function* execute(
     if (b.kind === "comment" || b.kind === "function") continue
     if (b.kind === "doWhile") {
       do {
-        if (yield* execute(b.body, print, options, new Map(scope), functions, depth)) return true
+        const result = yield* execute(b.body, print, options, new Map(scope), functions, depth)
+        if (result.returned) return result
         inspectScope(scope, options.inspect)
         yield b
-      } while (read(b.cond))
+        const repeat = Boolean(read(b.cond))
+        options.onDecision?.(repeat ? "Condition true: repeat loop" : "Condition false: leave loop")
+        if (!repeat) break
+      } while (true)
       continue
     }
     inspectScope(scope, options.inspect)
@@ -193,32 +199,61 @@ function* execute(
       case "output": print(show(read(b.expr))); break
       case "call": {
         const definition = functions.get(b.name.trim())
+        let result: Value | undefined
         if (!definition) {
-          read(b.name.trim() + "(" + b.args + ")")
-          break
+          result = read(b.name.trim() + "(" + b.args + ")")
+        } else {
+          if (depth >= 50) fail("Function calls are nested too deeply. Check for a function calling itself forever.")
+          const values = read(`[${b.args}]`) as Scalar[]
+          const params = definition.params.trim() ? definition.params.split(",").map(p => p.trim()) : []
+          if (values.length !== params.length) fail(`${definition.name} needs ${params.length} inputs.`)
+          const local = new Map(scope)
+          params.forEach((name, i) => {
+            const value = values[i]
+            const type: VarType = typeof value === "number" ? (Number.isInteger(value) ? "integer" : "real") : typeof value === "boolean" ? "boolean" : "string"
+            local.set(name, { type, value })
+          })
+          const returned = yield* execute(definition.body, print, options, local, functions, depth + 1)
+          result = returned.value
         }
-        if (depth >= 50) fail("Function calls are nested too deeply. Check for a function calling itself forever.")
-        const values = read(`[${b.args}]`) as Scalar[]
-        const params = definition.params.trim() ? definition.params.split(",").map(p => p.trim()) : []
-        if (values.length !== params.length) fail(`${definition.name} needs ${params.length} inputs.`)
-        const local = new Map(scope)
-        params.forEach((name, i) => {
-          const value = values[i]
-          const type: VarType = typeof value === "number" ? (Number.isInteger(value) ? "integer" : "real") : typeof value === "boolean" ? "boolean" : "string"
-          local.set(name, { type, value })
-        })
-        yield* execute(definition.body, print, options, local, functions, depth + 1)
+        if (b.resultTarget?.trim()) {
+          if (result === undefined) fail(`${b.name} did not return a value. Add a Return block with a value.`)
+          const target = parseExpression(b.resultTarget)
+          const base = target.type === "index" ? target.target : target
+          if (base.type !== "ident") fail("Invalid result variable.")
+          const cell = scope.get(base.name) ?? fail(`Undeclared variable: ${base.name}.`)
+          if (Array.isArray(cell.value)) {
+            if (target.type === "index") cell.value[index(cell.value, evaluate(target.index, scope))] = checked(cell.type, result)
+            else if (Array.isArray(result) && result.length === cell.value.length) cell.value = result.map(item => checked(cell.type, item))
+            else fail("Expected an array of the same size.")
+          } else {
+            if (target.type !== "ident") fail("Expected an array.")
+            cell.value = checked(cell.type, result)
+          }
+        }
         break
       }
       case "return":
-        if (b.expr.trim()) print(show(read(b.expr)))
-        return true
+        if (depth === 0) {
+          if (b.expr.trim()) print(show(read(b.expr)))
+          return { returned: true }
+        }
+        return { returned: true, value: b.expr.trim() ? read(b.expr) : undefined }
       case "if":
-        if (yield* execute(read(b.cond) ? b.then : b.else, print, options, new Map(scope), functions, depth)) return true
+        {
+          const yes = Boolean(read(b.cond))
+          options.onDecision?.(yes ? "Condition true: Yes branch" : "Condition false: No branch")
+          const result = yield* execute(yes ? b.then : b.else, print, options, new Map(scope), functions, depth)
+          if (result.returned) return result
+        }
         break
       case "while":
-        while (read(b.cond)) {
-          if (yield* execute(b.body, print, options, new Map(scope), functions, depth)) return true
+        while (true) {
+          const repeat = Boolean(read(b.cond))
+          options.onDecision?.(repeat ? "Condition true: repeat loop" : "Condition false: leave loop")
+          if (!repeat) break
+          const result = yield* execute(b.body, print, options, new Map(scope), functions, depth)
+          if (result.returned) return result
           inspectScope(scope, options.inspect)
           yield b
         }
@@ -229,12 +264,13 @@ function* execute(
         for (let i = start; step > 0 ? i <= end : i >= end; i += step) {
           const local = new Map(scope)
           local.set(b.variable.trim(), { type: "real", value: i })
-          if (yield* execute(b.body, print, options, local, functions, depth)) return true
+          const result = yield* execute(b.body, print, options, local, functions, depth)
+          if (result.returned) return result
           inspectScope(scope, options.inspect)
           yield b
         }
       }
     }
   }
-  return false
+  return { returned: false }
 }

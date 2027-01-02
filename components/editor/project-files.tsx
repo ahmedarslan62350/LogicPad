@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button"
 import { BLOCK_DEFINITIONS } from "@/lib/flow/blocks"
 import { VAR_TYPES, type Block, type Program } from "@/lib/flow/types"
 import { newId } from "@/lib/flow/tree"
-import { useEditorStore } from "@/lib/store/editor-store"
+import { storeProgram, useEditorStore } from "@/lib/store/editor-store"
 
 function parseProject(text: string): Program {
   const data = JSON.parse(text.replace(/^\uFEFF/, ""))
@@ -22,6 +22,7 @@ function parseProject(text: string): Program {
       const fields = Object.entries(template).map(([key, example]) => {
         const value = item[key]
         if (Array.isArray(example)) return [key, readList(value, depth + 1)]
+        if (key === "resultTarget" && value === undefined) return [key, ""]
         if (typeof value !== typeof example) throw Error()
         return [key, value]
       })
@@ -56,11 +57,15 @@ export function ProjectFiles({ ready, running, labeled = false }: { ready: boole
     } catch {
       return window.alert("Couldn't open this file. Choose a LogicPad project JSON file.")
     }
-    if (!window.confirm('Replace your current flowchart with "' + project.name + '"? Cancel to download your current work first.')) return
+    if (!window.confirm('Open "' + project.name + '" as a new project? Your current project will stay in My Projects.')) return
+    try { useEditorStore.getState().createProject() } catch { return window.alert("Browser storage is full or unavailable. Download your current project first.") }
+    project.id = useEditorStore.getState().program.id
     useEditorStore.setState({
       program: project, selectedId: null, activeId: null, runErrorId: null, pendingDeleteId: null,
       past: [], future: [], saveStatus: "saving",
     })
+    try { storeProgram(project); useEditorStore.getState().setSaveStatus("saved") }
+    catch { useEditorStore.getState().setSaveStatus("error") }
   }
 
   function download() {

@@ -95,6 +95,7 @@ function useLocalPersistence() {
     }
     setSaveStatus("saving")
     const timer = window.setTimeout(() => {
+      if (useEditorStore.getState().program.id !== program.id) return
       try {
         storeProgram(program)
         setSaveStatus("saved")

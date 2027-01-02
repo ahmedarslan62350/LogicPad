@@ -77,6 +77,7 @@ export interface CallBlock extends BaseBlock {
   kind: "call"
   name: string
   args: string
+  resultTarget: string
 }
 
 export interface ReturnBlock extends BaseBlock {

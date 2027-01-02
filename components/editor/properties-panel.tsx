@@ -31,6 +31,7 @@ const FIELD_LABELS: Record<string, string> = {
   to: "To",
   step: "Step",
   args: "Arguments",
+  resultTarget: "Save result in (optional)",
   params: "Inputs (optional)",
   text: "Note",
 }
@@ -41,6 +42,7 @@ const FIELD_HINTS: Record<string, string> = {
   initial: "Optional. Leave empty to start blank.",
   args: "Comma separated, e.g. name, 3",
   params: "Names separated by commas, for example score, limit. Call the function with values in the same order.",
+  resultTarget: "Choose an existing variable, for example total. Leave empty when you don't need the result.",
 }
 
 function hasValueSeparator(value: string): boolean {
@@ -80,7 +82,7 @@ function editableFields(block: Block): string[] {
     case "for":
       return ["variable", "from", "to", "step"]
     case "call":
-      return ["name", "args"]
+      return ["name", "args", "resultTarget"]
     case "function":
       return ["name", "params"]
     case "return":
@@ -90,7 +92,7 @@ function editableFields(block: Block): string[] {
   }
 }
 
-const EXPRESSION_FIELDS = new Set(["size", "initial", "target", "expr", "cond", "from", "to", "step", "args"])
+const EXPRESSION_FIELDS = new Set(["size", "initial", "target", "resultTarget", "expr", "cond", "from", "to", "step", "args"])
 
 function BlockForm({ block, blocks }: { block: Block; blocks: Block[] }) {
   const update = useEditorStore((s) => s.update)
@@ -180,7 +182,7 @@ function BlockForm({ block, blocks }: { block: Block; blocks: Block[] }) {
         )}
         {block.kind === "call" && (
           <p className="text-xs leading-relaxed text-muted-foreground">
-            Add a Create function block on the main chart, then type its name here. Enter values for its inputs in order.
+            Add a Create function block on the main chart, then type its name here. Enter inputs in order. To save a returned value, declare its variable before this Call block.
           </p>
         )}
         {block.kind === "doWhile" && (
@@ -264,7 +266,7 @@ function BlockForm({ block, blocks }: { block: Block; blocks: Block[] }) {
                   variables={variables}
                   invalid={hasError}
                   describedBy={describedBy}
-                  includeFunctions={field !== "target"}
+                  includeFunctions={field !== "target" && field !== "resultTarget"}
                 />
               ) : (
                 <Input

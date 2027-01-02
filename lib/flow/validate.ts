@@ -156,6 +156,10 @@ function validateBlock(block: Block, scope: Set<string>, issues: ValidationMap, 
       if (expected !== undefined && args.type === "array" && args.items.length !== expected) {
         return { field: "args", message: `${name} needs ${expected} ${expected === 1 ? "input" : "inputs"}; you entered ${args.items.length}.` }
       }
+      if (block.resultTarget?.trim()) {
+        const targetError = checkTarget(block.resultTarget, scope)
+        if (targetError) return { field: "resultTarget", message: targetError }
+      }
       return null
     }
     case "function": {

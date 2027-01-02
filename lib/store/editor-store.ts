@@ -17,6 +17,9 @@ import type { Block, BlockKind, Location, Program } from "@/lib/flow/types"
 
 const HISTORY_LIMIT = 100
 export const STORAGE_KEY = "logicpad:project:v1"
+const LIBRARY_KEY = "logicpad:projects:v1"
+export type ProjectSummary = Pick<Program, "id" | "name" | "updatedAt">
+type Library = { activeId: string; projects: Program[] }
 
 export type SaveStatus = "saved" | "saving" | "error"
 
@@ -31,6 +34,7 @@ function emptyProgram(): Program {
 
 interface EditorState {
   program: Program
+  projects: ProjectSummary[]
   hydrated: boolean
   activeId: string | null
   runErrorId: string | null
@@ -49,6 +53,9 @@ interface EditorState {
   shortcutsOpen: boolean
 
   hydrate: (program: Program | null) => void
+  createProject: () => void
+  openProject: (id: string) => void
+  deleteProject: (id: string) => void
   setSaveStatus: (status: SaveStatus) => void
   rename: (name: string) => void
   select: (id: string | null) => void
@@ -94,6 +101,7 @@ export const useEditorStore = create<EditorState>((set, get) => {
 
   return {
     program: emptyProgram(),
+    projects: [],
     hydrated: false,
     activeId: null,
     runErrorId: null,
@@ -114,10 +122,46 @@ export const useEditorStore = create<EditorState>((set, get) => {
     hydrate: (program) =>
       set((state) => ({
         program: program ?? state.program,
+        projects: (readLibrary().projects.length ? readLibrary().projects : [program ?? state.program]).map(projectSummary),
         hydrated: true,
         past: [],
         future: [],
       })),
+
+    createProject: () => {
+      storeProgram(get().program)
+      const project = emptyProgram()
+      const library = readLibrary()
+      library.projects.push(project)
+      library.activeId = project.id
+      writeLibrary(library)
+      set({ program: project, projects: library.projects.map(projectSummary), selectedId: null, activeId: null, runErrorId: null, past: [], future: [], pendingDeleteId: null })
+    },
+    openProject: (id) => {
+      if (id === get().program.id) return
+      storeProgram(get().program)
+      const library = readLibrary()
+      const project = library.projects.find(p => p.id === id)
+      if (!project) return
+      library.activeId = id
+      writeLibrary(library)
+      set({ program: project, projects: library.projects.map(projectSummary), selectedId: null, activeId: null, runErrorId: null, past: [], future: [], pendingDeleteId: null })
+    },
+    deleteProject: (id) => {
+      storeProgram(get().program)
+      const library = readLibrary()
+      if (!library.projects.some(p => p.id === id)) return
+      library.projects = library.projects.filter(p => p.id !== id)
+      if (!library.projects.length) library.projects.push(emptyProgram())
+      if (library.activeId === id) library.activeId = library.projects[0].id
+      writeLibrary(library)
+      if (get().program.id !== id) {
+        set({ projects: library.projects.map(projectSummary) })
+        return
+      }
+      const program = library.projects.find(p => p.id === library.activeId)!
+      set({ program, projects: library.projects.map(projectSummary), selectedId: null, activeId: null, runErrorId: null, past: [], future: [], pendingDeleteId: null })
+    },
 
     setSaveStatus: (saveStatus) => set({ saveStatus }),
 
@@ -251,18 +295,48 @@ export const useEditorStore = create<EditorState>((set, get) => {
   }
 })
 
-export function loadStoredProgram(): Program | null {
+function projectSummary({ id, name, updatedAt }: Program): ProjectSummary { return { id, name, updatedAt } }
+
+function readLibrary(): Library {
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY)
-    if (!raw) return null
-    const parsed = JSON.parse(raw) as Program
-    if (!parsed || !Array.isArray(parsed.blocks) || typeof parsed.name !== "string") return null
-    return parsed
+    const raw = window.localStorage.getItem(LIBRARY_KEY)
+    if (raw) {
+      const parsed = JSON.parse(raw) as Library
+      if (Array.isArray(parsed?.projects)) {
+        const projects = parsed.projects.filter(p => p && typeof p.id === "string" && typeof p.name === "string" && Array.isArray(p.blocks))
+        if (projects.length) return { activeId: projects.some(p => p.id === parsed.activeId) ? parsed.activeId : projects[0].id, projects }
+      }
+    }
   } catch {
-    return null
+    // Try the previous single-project format below.
   }
+  try {
+    const legacy = window.localStorage.getItem(STORAGE_KEY)
+    if (legacy) {
+      const parsed = JSON.parse(legacy) as Program
+      if (parsed && typeof parsed.id === "string" && typeof parsed.name === "string" && Array.isArray(parsed.blocks)) return { activeId: parsed.id, projects: [parsed] }
+    }
+  } catch {
+    // Unavailable or malformed browser storage starts an empty library.
+  }
+  return { activeId: "", projects: [] }
+}
+
+function writeLibrary(library: Library) {
+  window.localStorage.setItem(LIBRARY_KEY, JSON.stringify(library))
+}
+
+export function loadStoredProgram(): Program | null {
+  const library = readLibrary()
+  return library.projects.find(p => p.id === library.activeId) ?? null
 }
 
 export function storeProgram(program: Program) {
-  window.localStorage.setItem(STORAGE_KEY, JSON.stringify(program))
+  const library = readLibrary()
+  const index = library.projects.findIndex(p => p.id === program.id)
+  if (index < 0) library.projects.push(program)
+  else library.projects[index] = program
+  library.activeId = program.id
+  writeLibrary(library)
+  useEditorStore.setState({ projects: library.projects.map(projectSummary) })
 }
